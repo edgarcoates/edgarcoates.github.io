@@ -166,15 +166,34 @@
 
 <section class="section" id="live">
   <div class="wrap">
-    <div class="section-head"><h2>A live check</h2></div>
+    <div class="section-head">
+      <h2>A live check</h2>
+      <p>Sunday 20 December 2026. One weekend is a demonstration, not a test.</p>
+    </div>
     <div class="section-body">
       <div class="prose">
-        <p>The same fit runs as a Sunday-night forecast: where each metal should reopen, with an 80% range taken from past forecast errors, using the perp's price at that moment. Each forecast is saved and committed before COMEX reopens, so its timestamp can be checked against the commit history. The first run was on Sunday 20 December 2026.</p>
-        <p>One weekend is a demonstration, not a test. On past weekends the 80% range held the gold gap 77% of the time, so it is slightly too narrow.</p>
+        <p>The same fit runs as a Sunday-night forecast: where each metal should reopen, with an 80% range taken from past forecast errors, using the perp's price at that moment. Each forecast is saved and committed before COMEX reopens, so its timestamp can be checked against the commit history.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption class="label">Final forecast at 22:51 UTC against COMEX's reopening price at 23:00</caption>
+          <thead><tr><th scope="col">Metal</th><th scope="col" class="r">Forecast</th><th scope="col" class="r">Reopened</th><th scope="col" class="r">Miss</th><th scope="col" class="r">No-gap miss</th><th scope="col" class="r hide-sm">In range</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Gold</th><td class="num r">3,671.3</td><td class="num r">3,683</td><td class="num r">31 bp</td><td class="num r">23 bp</td><td class="r hide-sm">Yes</td></tr>
+            <tr><th scope="row">Silver</th><td class="num r">43.01</td><td class="num r">43.48</td><td class="num r">108 bp</td><td class="num r">87 bp</td><td class="r hide-sm">No</td></tr>
+            <tr><th scope="row">Platinum</th><td class="num r">1,321.5</td><td class="num r">1,332</td><td class="num r">77 bp</td><td class="num r">87 bp</td><td class="r hide-sm">Yes</td></tr>
+            <tr><th scope="row">Copper</th><td class="num r">5.464</td><td class="num r">5.48</td><td class="num r">29 bp</td><td class="num r">22 bp</td><td class="r hide-sm">Yes</td></tr>
+          </tbody>
+        </table>
+        <p class="table-note">"No-gap miss" is how far off you would have been by assuming COMEX reopens where it left off. "In range" is whether the reopening price fell inside the 80% range. One basis point (bp) is 0.01%.</p>
+      </div>
+      <div class="prose">
+        <p><b>On its first run the forecast did not help.</b> It was a quiet weekend on the perps, so each forecast said "no real gap". All four metals then reopened higher than the perps implied. Assuming no gap was closer for gold, silver and copper; the forecast was closer for platinum.</p>
+        <p>On past weekends the 80% range held the gold gap 77% of the time, so it is slightly too narrow.</p>
       </div>
       <div class="btn-row">
         <a class="btn" href="https://github.com/edgarcoates/weekend-metals-discovery/blob/main/results/live_forecasts.csv" rel="noopener">The forecast log</a>
-        <a class="btn" href="https://github.com/edgarcoates/weekend-metals-discovery#a-live-check" rel="noopener">How the first run did</a>
+        <a class="btn" href="https://github.com/edgarcoates/weekend-metals-discovery#a-live-check" rel="noopener">The full check</a>
       </div>
     </div>
   </div>

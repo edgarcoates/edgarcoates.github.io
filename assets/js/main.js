@@ -73,10 +73,10 @@
   var state = { kind: null, value: null };
   var cityNotes = {
     all: "London, Milan, New York, South Bend and Boston, 2023 to 2026.",
-    "London": "<b>London.</b> NEV Partners, an emerging-markets hedge fund, in 2023. ICBC Standard Bank Global Markets in June 2025.",
+    "London": "<b>London.</b> NEV Partners, an emerging-markets hedge fund, in 2023.",
     "Milan": "<b>Milan.</b> Bocconi since 2024. Minerva Investment Management Society since 2025. Tradeweb's Milan office in summer 2025.",
     "New York": "<b>New York.</b> Tradeweb Markets, CFO Group: Investor Relations, Treasury and SEC Reporting, June to August 2026.",
-    "South Bend": "<b>South Bend.</b> Exchange semester at Notre Dame's Mendoza College of Business, autumn 2026.",
+    "South Bend": "<b>South Bend.</b> Exchange semester at Notre Dame's Mendoza College of Business, autumn 2026. Finalist in the Notre Dame DELTA Trading Competition, December 2026.",
     "Boston": "<b>Boston.</b> Student International Business Council travel team: an LBO model and pitch deck on a live investment for Audax Private Equity."
   };
   var plural = function (n, one, many) { return n + " " + (n === 1 ? one : many); };
