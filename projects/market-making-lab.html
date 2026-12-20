@@ -57,7 +57,7 @@
       <div><b>+73%</b><span>profit over my best hand-written rule when no traders are informed</span></div>
       <div><b>7 of 7</b><span>markets where the agent did at least as well as the rule</span></div>
       <div><b>88%</b><span>less variation than a fixed quote</span></div>
-      <div><b>24</b><span>automated tests</span></div>
+      <div><b>27</b><span>automated tests</span></div>
     </div>
     <div class="btn-row">
       <a class="btn primary" href="#market">See the live market</a>
@@ -77,7 +77,8 @@
         <div class="lab-bar">
           <label class="field" for="strategy">Market maker
             <select id="strategy">
-              <option value="learned">Trained agent</option>
+              <option value="learned">Agent told the state</option>
+              <option value="reader">Agent reading its own signals</option>
               <option value="cautious">Hand-written rule</option>
               <option value="fixed2">Fixed, 2 ticks each side</option>
               <option value="manual">Quote it yourself</option>
@@ -123,6 +124,8 @@
               <div><dt>Inventory</dt><dd class="num" id="s-inv"></dd></div>
               <div><dt>Fills</dt><dd class="num" id="s-fills"></dd></div>
               <div><dt>Profit</dt><dd class="num" id="s-pnl"></dd></div>
+              <div><dt>Realised vol</dt><dd class="num" id="s-vol"></dd></div>
+              <div><dt>Toxic fills, last 20 steps</dt><dd class="num" id="s-toxic"></dd></div>
             </dl>
             <figure class="chart">
               <figcaption class="label">Profit this episode, in ticks, on the same market</figcaption>
@@ -165,7 +168,7 @@
   <div class="wrap">
     <div class="section-head">
       <h2>The agent</h2>
-      <p>It sees two things: its inventory, and whether the market is calm or volatile.</p>
+      <p>The first agent sees two things: its inventory, and whether the market is calm or volatile. A second agent is told nothing and has to read the market for itself.</p>
     </div>
     <div class="section-body">
       <div class="prose">
@@ -205,6 +208,13 @@
         <p>In a volatile market with no position, it quotes 3 ticks each side. That puts it behind the dealers, so it stops trading until the market is calm again. If it is holding a position, it still quotes 1 tick on the side that closes it.</p>
         <p>Market-making theory recommends both habits: shift quotes against your inventory, and widen them when volatility rises. The agent was given neither rule.</p>
       </div>
+      <div class="prose">
+        <p><b>A second agent that is told nothing.</b></p>
+        <p>Being told whether the market is calm or volatile is a cheat: no real trader has that. So I trained a second agent that works out two signals from its own screen.</p>
+        <p><b>Realised volatility.</b> The average size of the last 8 moves in P. Above 1.3 ticks counts as high. Checked against the true state, this is right on 80% of steps. It is always a few steps late when the market switches.</p>
+        <p><b>Toxic fills.</b> A fill is toxic if the next price is worse than the fill price: it bought, and the price then fell below its bid. The agent counts its toxic fills over the last 20 steps. The signal flags 68% of fills from informed traders and 6% of fills from uninformed ones.</p>
+        <p><b>What it learned.</b> With no position it quotes 2 ticks each side only when realised volatility is low and it has had no toxic fill in the last 20 steps. In every other case it steps back behind the dealers. It leans against its inventory as the first agent does. You can watch it in the live market above: choose "Agent reading its own signals".</p>
+      </div>
     </div>
   </div>
 </section>
@@ -227,16 +237,19 @@
         <p><b>Fixed quotes carry the most risk.</b> The 2-tick quote averages 15.2 ticks an episode with a standard deviation of 89, and loses money in 36% of episodes.</p>
         <p><b>The agent reached the same quotes as my best hand-written rule.</b> In this market, with 40% of traders informed, the two give identical results: 13.4 ticks an episode with a standard deviation of 10, and a loss in 7% of episodes. That is 88% less variation than the fixed quote.</p>
         <p><b>An agent that cannot see volatility chooses not to trade.</b> It cannot tell when quoting is safe, so at this level of caution it stays behind the dealers.</p>
+        <p><b>The agent that reads its own signals earns about two-thirds as much as the one that is told.</b> It averages 8.5 ticks an episode against 13.4, with a standard deviation of 11.6 against 10.3, and loses money in 21% of episodes. Neither signal is enough alone: with only realised volatility, or only toxic fills, the agent learns not to trade.</p>
       </div>
       <div class="funnel" id="changes">
-        <h3 class="sub-h">When the market changes, the agent beats the rule</h3>
-        <p class="note">I wrote the rule for a market where 40% of traders are informed. Here the rule is left as written, and a new agent is trained for each market. Each row shows average profit per episode and mean ÷ sd, over 5,000 episodes.</p>
+        <h3 class="sub-h">When the market changes</h3>
+        <p class="note">I wrote the rule for a market where 40% of traders are informed. Here the rule is left as written, and new agents are trained for each market. Each row shows average profit per episode and mean ÷ sd, over 5,000 episodes.</p>
         <div id="sweep" class="pairs"></div>
       </div>
       <div class="prose">
-        <p><b>With few informed traders, the agent wins on both measures.</b> With none, it averages 44.3 ticks against the rule's 25.6, which is 73% more, and scores 2.44 against 1.95 on mean ÷ sd. With 10% informed it averages 35.2 against 22.3.</p>
+        <p><b>With few informed traders, the agent that is told the state wins on both measures.</b> With none, it averages 44.3 ticks against the rule's 25.6, which is 73% more, and scores 2.44 against 1.95 on mean ÷ sd. With 10% informed it averages 35.2 against 22.3.</p>
         <p><b>Why.</b> The rule always steps back when the market turns volatile. When few traders are informed, that caution costs more than it saves. The agent worked this out from its own results and kept quoting 2 ticks each side through volatile periods.</p>
         <p><b>From 20% informed upwards the two are identical.</b> The agent arrives at the rule's quotes each time. In none of the seven markets did it do worse.</p>
+        <p><b>The agent that reads its own signals keeps up only while informed traders are few.</b> With 0% or 10% informed it matches the agent that is told (44.3 and 34.5 ticks). With 20% it earns slightly more (20.4 against 19.2) with more risk. With 30% and 40% it falls behind (14.3 against 16.2, then 8.5 against 13.4). With 50% or more it stops quoting.</p>
+        <p><b>Why.</b> Its volatility signal is right 80% of the time. The other 20% it is quoting into a volatile market it has not yet noticed, and informed traders pick it off. The more informed traders there are, the more those mistakes cost, until they cost more than the spread earns.</p>
       </div>
     </div>
   </div>
@@ -253,7 +266,8 @@
         <div><dt>The market</dt><dd>One instrument and one-lot orders. The competing dealers never change their quotes.</dd></div>
         <div><dt>The book</dt><dd>Quotes are replaced every step, so a place in the queue does not carry over to the next step.</dd></div>
         <div><dt>The comparison</dt><dd>The rule is one I wrote. A rule tuned by hand for each market could match the agent. The agent's advantage is that it needs no retuning.</dd></div>
-        <div><dt>The agent</dt><dd>It is told whether the market is calm or volatile. A real trader would have to estimate that from recent price moves. A table works here because there are only 26 situations and 9 quotes.</dd></div>
+        <div><dt>The agent</dt><dd>The first agent is told whether the market is calm or volatile. The second estimates it, using settings I chose (8 moves, 1.3 ticks, 20 steps). I set the 1.3-tick threshold knowing how far the value moves in each state; a real trader would not know that. A table works here because there are at most 78 situations and 9 quotes.</dd></div>
+        <div><dt>Informed flow</dt><dd>The share of informed traders is fixed within each market. So toxic fills mostly help the second agent spot volatile periods sooner; they do not tell it that the mix of traders has changed.</dd></div>
         <div><dt>The measure</dt><dd>The size of the inventory penalty is a number I chose. A smaller penalty gives an agent that earns more and takes more risk than the rule.</dd></div>
       </dl>
       <ul class="tags" aria-label="Technologies">

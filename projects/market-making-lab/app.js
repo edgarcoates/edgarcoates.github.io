@@ -1,7 +1,7 @@
 // Page code for the Market-Making Lab. The market, the agents and the numbers all come from src/.
 import { makeRng } from "./src/rng.js";
 import { Market, ACTIONS, DEFAULTS } from "./src/market.js";
-import { fixed, cautiousRule, indexOf, QAgent, train, evaluate } from "./src/agents.js";
+import { fixed, cautiousRule, indexOf, QAgent, Signals, train, evaluate } from "./src/agents.js";
 import results from "./results.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -17,10 +17,13 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 
 /* ---------- Strategies ---------- */
 let learned = new QAgent({ table: results.qtable });
+// The agent that is told nothing and reads realised volatility and toxic fills for itself.
+const reader = new QAgent({ reads: { vol: true, toxic: true }, table: results.readerTable });
 const manual = { bid: 2, ask: 2 };
-const NAMES = { learned: "Trained agent", cautious: "Hand-written rule", fixed2: "Fixed 2 ticks", manual: "You" };
+const NAMES = { learned: "Agent told the state", reader: "Agent reading its own signals", cautious: "Hand-written rule", fixed2: "Fixed 2 ticks", manual: "You" };
 const policies = {
   learned: () => learned.policy(),
+  reader: () => reader.policy(),
   cautious: () => cautiousRule(),
   fixed2: () => fixed(2),
   manual: () => () => indexOf(manual.bid, manual.ask)
@@ -29,12 +32,14 @@ const policies = {
 /* ---------- Live market ---------- */
 // Two copies of the market run on the same seed, so the chosen strategy and a comparison
 // strategy face the same prices and the same arriving traders.
-const live = { main: null, other: null, key: "learned", otherKey: "fixed2", policy: null, otherPolicy: null, timer: null, playing: false, history: [], fills: 0, episode: 0, speed: 420 };
+const live = { main: null, other: null, signals: new Signals(), otherSignals: new Signals(), key: "learned", otherKey: "fixed2", policy: null, otherPolicy: null, timer: null, playing: false, history: [], fills: 0, episode: 0, speed: 420 };
 
 function resetLive() {
   const seed = (Date.now() + live.episode * 7919) >>> 0;
   live.main = new Market(makeRng(seed));
   live.other = new Market(makeRng(seed));
+  live.signals.reset();
+  live.otherSignals.reset();
   live.otherKey = live.key === "learned" ? "fixed2" : "learned";
   live.policy = policies[live.key]();
   live.otherPolicy = policies[live.otherKey]();
@@ -116,8 +121,11 @@ function renderLiveChart() {
 function tick() {
   if (live.main.done) resetLive();
   const m = live.main, o = live.other;
-  const out = m.step(ACTIONS[live.policy(m.inventory, m.volatile)], true);
-  const outOther = o.step(ACTIONS[live.otherPolicy(o.inventory, o.volatile)]);
+  // Each market maker's signals come from its own fills, so each copy of the market keeps its own.
+  const out = m.step(ACTIONS[live.policy(m.inventory, m.volatile, live.signals)], true);
+  const outOther = o.step(ACTIONS[live.otherPolicy(o.inventory, o.volatile, live.otherSignals)]);
+  live.signals.update(out);
+  live.otherSignals.update(outOther);
   live.history.push({ main: out.pnl, other: outOther.pnl, volatile: out.wasVolatile });
   renderLadder(out);
   const tape = $("#tape");
@@ -140,6 +148,8 @@ function tick() {
   const regime = $("#s-regime");
   regime.textContent = out.volatile ? "Volatile" : "Calm";
   regime.className = out.volatile ? "badge hot" : "badge";
+  $("#s-vol").textContent = `${live.signals.realisedVol.toFixed(1)} (${live.signals.highVol ? "high" : "low"})`;
+  $("#s-toxic").textContent = live.signals.toxicSteps.length;
   renderLiveChart();
 }
 
@@ -277,7 +287,7 @@ function initResults() {
   const tbody = $("#results-body");
   for (const r of results.results) {
     const tr = document.createElement("tr");
-    if (r.key === "learned") tr.className = "hl";
+    if (r.key === "learned" || r.key === "reader") tr.className = "hl";
     tr.innerHTML = `<th scope="row">${r.name}</th><td class="num r">${fmt(r.mean)}</td><td class="num r">${r.sd.toFixed(1)}</td>` +
       `<td class="num r">${r.ratio.toFixed(2)}</td><td class="num r">${fmt(r.p5)}</td><td class="num r">${(r.lossRate * 100).toFixed(1)}%</td><td class="num r">${r.meanAbsInventory.toFixed(2)}</td>`;
     tbody.appendChild(tr);
@@ -312,8 +322,9 @@ function initResults() {
     const better = x.agent.mean > x.rule.mean + 0.005;
     const row = document.createElement("div");
     row.className = "pair" + (better ? " win" : "");
-    row.innerHTML = `<p class="pair-head"><b>${Math.round(x.informedShare * 100)}% informed</b><span>${better ? "Agent ahead on both measures" : "Same quotes, same result"}</span></p>` +
-      `<div class="bar-row"><div class="cap"><span>Agent</span><b>${fmt(x.agent.mean)} · ${x.agent.ratio.toFixed(2)}</b></div><div class="track"><div class="fill" style="width:${(x.agent.mean / top) * 100}%"></div></div></div>` +
+    row.innerHTML = `<p class="pair-head"><b>${Math.round(x.informedShare * 100)}% informed</b><span>${better ? "Agent told the state is ahead of the rule on both measures" : "Agent told the state and the rule: same quotes, same result"}</span></p>` +
+      `<div class="bar-row"><div class="cap"><span>Agent told the state</span><b>${fmt(x.agent.mean)} · ${x.agent.ratio.toFixed(2)}</b></div><div class="track"><div class="fill" style="width:${(x.agent.mean / top) * 100}%"></div></div></div>` +
+      `<div class="bar-row"><div class="cap"><span>Agent reading its own signals</span><b>${fmt(x.reader.mean)} · ${x.reader.ratio.toFixed(2)}</b></div><div class="track"><div class="fill reader" style="width:${(Math.max(0, x.reader.mean) / top) * 100}%"></div></div></div>` +
       `<div class="bar-row"><div class="cap"><span>Hand-written rule</span><b>${fmt(x.rule.mean)} · ${x.rule.ratio.toFixed(2)}</b></div><div class="track"><div class="fill rule" style="width:${(x.rule.mean / top) * 100}%"></div></div></div>`;
     sweep.appendChild(row);
   }

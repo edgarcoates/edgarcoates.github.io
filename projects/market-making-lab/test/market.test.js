@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeRng } from "../src/rng.js";
 import { Market, ACTIONS } from "../src/market.js";
-import { fixed, skewRule, cautiousRule, QAgent, train, evaluate } from "../src/agents.js";
+import { fixed, skewRule, cautiousRule, QAgent, Signals, train, evaluate } from "../src/agents.js";
 
 test("the same seed gives the same episode", () => {
   const run = () => {
@@ -107,4 +107,40 @@ test("an agent that can see volatility learns to step back when the market is vo
   for (const _ of train(agent, makeRng(1), { episodes: 12000 })) { /* run to the end */ }
   const calm = ACTIONS[agent.greedy(0, false)], volatile = ACTIONS[agent.greedy(0, true)];
   assert.ok(volatile.bid + volatile.ask > calm.bid + calm.ask);
+});
+
+test("the volatility signal is right more often than not, without being told the state", () => {
+  const m = new Market(makeRng(13)), signals = new Signals();
+  let right = 0, steps = 0;
+  for (let ep = 0; ep < 50; ep++) {
+    m.reset(); signals.reset();
+    while (!m.done) {
+      const flag = signals.highVol;
+      const out = m.step(ACTIONS[8]);
+      if (flag === out.wasVolatile) right += 1;
+      steps += 1;
+      signals.update(out);
+    }
+  }
+  assert.ok(right / steps > 0.7);
+});
+
+test("a fill is counted as toxic only when the next price is worse than the fill price, and is forgotten later", () => {
+  const signals = new Signals({ memory: 3 });
+  const step = (trades, value) => signals.update({ ref: 100, value, trades });
+  step([{ maker: "mm", takerSide: "sell", price: 99, qty: 1 }], 100);    // we bought at 99, price stayed at 100: clean
+  assert.equal(signals.toxicLevel, 0);
+  step([{ maker: "mm", takerSide: "sell", price: 99, qty: 1 }], 97.2);   // we bought at 99, price fell to 97: toxic
+  assert.equal(signals.toxicLevel, 1);
+  step([{ maker: "dealers", takerSide: "sell", price: 97, qty: 1 }], 90); // someone else's fill does not count
+  assert.equal(signals.toxicLevel, 1);
+  step([], 100); step([], 100);                                           // three steps later it has been forgotten
+  assert.equal(signals.toxicLevel, 0);
+});
+
+test("the reading agent uses a bigger table: inventory x volatility x toxic fills", () => {
+  const agent = new QAgent({ reads: { vol: true, toxic: true } });
+  assert.equal(agent.states, 13 * 2 * 3);
+  assert.notEqual(agent.state(0, false, { highVol: false, toxicLevel: 0 }), agent.state(0, false, { highVol: true, toxicLevel: 2 }));
+  assert.equal(agent.state(0, true, { highVol: false, toxicLevel: 0 }), agent.state(0, false, { highVol: false, toxicLevel: 0 }), "it must ignore the true state");
 });

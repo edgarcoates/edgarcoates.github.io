@@ -594,6 +594,7 @@ table.compact thead th { font-size: 0.66rem; }
 .pair .fill { background: var(--accent); }
 .pair .fill.rule { background: var(--rule-strong); }
 #sweep .fill.rule { background: var(--rule-strong); }
+#sweep .fill.reader { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
 
 /* ---- Preview: November feedback ---- */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
