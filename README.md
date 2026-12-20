@@ -41,9 +41,11 @@ The site is then live at https://edgarcoates.github.io within a minute or two.
 |---|---|
 | Headshot | Replace `assets/headshot.jpg` (square, at least 400px). |
 | CV | Replace `assets/Edgar_Coates_CV.pdf`. Keep the file name. |
-| Copy | `index.html` and `projects/agentic-job-matcher.html`. |
+| Copy | `index.html` and the pages in `projects/`. |
+| Weekend Metals charts | `projects/weekend-metals/data.js`, generated from `results/results.json` and `results/weekends.csv` in the `weekend-metals-discovery` repository. The figures in the page text come from the same files. |
+| Market-Making Lab figures | `projects/market-making-lab/results.js`, rewritten by `npm run experiment`. |
 | Colours and type | Tokens at the top of `assets/css/style.css`. |
 | Link preview image | `assets/og.png` (1200 × 630). |
 | Last-modified dates | `sitemap.xml`. |
 
-If the site moves to a custom domain, update the absolute URLs in the `<head>` of both pages, `robots.txt` and `sitemap.xml`.
+If the site moves to a custom domain, update the absolute URLs in the `<head>` of every page, `robots.txt` and `sitemap.xml`.

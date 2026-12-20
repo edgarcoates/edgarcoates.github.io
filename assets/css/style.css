@@ -660,3 +660,26 @@ table.compact thead th { font-size: 0.66rem; }
   .pop:not([hidden]) { animation: pop-in 0.16s ease-out; }
   @keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 }
+
+/* Weekend Metals page: small-multiple charts drawn by projects/weekend-metals/app.js */
+.wm-grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 560px) { .wm-grid-4 { grid-template-columns: minmax(0, 1fr); } }
+.wm-panel { border: 1px solid var(--rule); background: var(--surface); padding: 0.75rem 0.6rem 0.4rem; min-width: 0; }
+.wm-panel figcaption { display: grid; gap: 0.1rem; padding-inline: 0.25rem; margin-bottom: 0.35rem; }
+.wm-panel figcaption b { font-family: var(--display); font-size: 1.15rem; font-weight: 500; }
+.wm-panel figcaption span { font-family: var(--mono); font-size: 0.68rem; color: var(--ink-3); }
+.wm-panel svg { display: block; width: 100%; height: auto; overflow: visible; }
+.wm-grid { stroke: var(--rule); stroke-width: 1; }
+.wm-zero { stroke: var(--rule-strong); stroke-width: 1; }
+.wm-tick { font-family: var(--mono); font-size: 9px; fill: var(--ink-3); }
+.wm-value { font-family: var(--mono); font-size: 10px; font-weight: 500; fill: var(--ink); }
+.wm-fit { stroke: var(--ink); stroke-width: 1.25; }
+.wm-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.wm-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; cursor: default; outline: none; }
+.wm-dot:hover, .wm-dot:focus-visible { stroke: var(--ink); }
+.wm-tip {
+  position: absolute; z-index: 30; pointer-events: none; background: var(--surface); border: 1px solid var(--rule-strong);
+  border-top: 2px solid var(--accent); box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); padding: 0.45rem 0.6rem;
+  font-size: 0.78rem; line-height: 1.45; color: var(--ink-2); white-space: nowrap;
+}
+.wm-tip b { display: block; color: var(--ink); font-weight: 600; }

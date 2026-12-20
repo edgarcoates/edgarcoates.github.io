@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weekend Metals Price Discovery — Edgar Coates</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Do Hyperliquid's weekend metals prices show where COMEX will reopen on Sunday, and can a book hedge on them? A test on gold, silver, platinum and copper.">
+<meta name="author" content="Edgar Coates">
+<link rel="canonical" href="https://edgarcoates.github.io/projects/weekend-metals.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Weekend Metals Price Discovery — Edgar Coates">
+<meta property="og:description" content="Weekend perp prices explain about 60% of gold's Sunday reopening gap, mostly in the final hour. Hedging on them barely helps.">
+<meta property="og:url" content="https://edgarcoates.github.io/projects/weekend-metals.html">
+<meta property="og:image" content="https://edgarcoates.github.io/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F6F8FB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1017" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&display=swap">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Edgar Coates</a>
+    <nav class="nav" id="nav" aria-label="On this page">
+      <a href="#question">Question</a>
+      <a href="#findings">Findings</a>
+      <a href="#timing">Timing</a>
+      <a href="#hedge">Hedge</a>
+      <a href="#live">Live check</a>
+      <a href="#limits">Limits</a>
+    </nav>
+    <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg>
+    </button>
+    <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+<section class="page-hero">
+  <div class="wrap">
+    <a class="crumb" href="../index.html#projects"><span aria-hidden="true">←</span> All projects</a>
+    <h1>Weekend Metals Price Discovery</h1>
+    <p class="sub">COMEX's main metals futures stop trading on Friday evening and reopen on Sunday evening. Perpetual futures on Hyperliquid keep trading. I tested whether the weekend price shows where COMEX will reopen, and whether a book holding metal could hedge on it.</p>
+    <div class="mini-stats">
+      <div><b>62%</b><span>of gold's reopening gap explained</span></div>
+      <div><b>27% → 75%</b><span>an hour before the reopen, then at it</span></div>
+      <div><b>1–7%</b><span>risk cut from hedging after a shock</span></div>
+      <div><b>163</b><span>weekends across four metals</span></div>
+    </div>
+    <div class="btn-row">
+      <a class="btn primary" href="https://github.com/edgarcoates/weekend-metals-discovery" rel="noopener">Code on GitHub</a>
+      <a class="btn" href="#findings">See the results</a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="question">
+  <div class="wrap">
+    <div class="section-head"><h2>The question</h2></div>
+    <div class="section-body">
+      <div class="prose">
+        <p class="lede">If a market trades all weekend, does it tell you on Sunday night where the main market will open?</p>
+        <p>COMEX's main gold, silver, platinum and copper futures shut on Friday at 17:00 New York time and reopen on Sunday at 18:00. Anything that happens in between shows up as a gap in the first price. Since 2025, perpetual futures ("perps") on the same metals have traded through the weekend on Hyperliquid, a crypto exchange.</p>
+        <p>Two questions. Does the perp's weekend move show where COMEX will reopen? And if it does, can a book that is holding metal use the perp to hedge the gap before COMEX reopens?</p>
+        <p>The short answers: yes for gold and silver, but most of what the perp knows arrives in the final hour. And mostly no: once costs are counted, hedging on it removes very little risk.</p>
+      </div>
+      <dl class="deflist">
+        <div><dt>Prior work</dt><dd>This extends <a href="https://github.com/AK20061/Hyperliquid-weekend-hedging" rel="noopener">AK20061's public study</a>, which asked the same question for oil, gold, silver and platinum on about 24 weekends each. I added more weekends (about 40 per metal, 75 for gold), copper, hedge costs, a hedge that waits for a shock, a capacity estimate and a timing test. None of their code is copied.</dd></div>
+        <div><dt>CME at the weekend</dt><dd>Hyperliquid is no longer the only weekend market. CME's 1-Ounce Gold futures have traded around the clock since 24 July 2026, and CME announced the same for 100-Ounce Silver from 11 September 2026. The main contracts studied here still shut for the weekend.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="findings">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>What the weekend price knows</h2>
+      <p>Each dot is one weekend. Across: the perp's move while COMEX was shut. Up: the gap when COMEX reopened. Both in per cent.</p>
+    </div>
+    <div class="section-body">
+      <div class="wm-grid-4" id="wm-scatter"><noscript><p class="note">The charts need JavaScript. The table below has the same results.</p></noscript></div>
+      <div class="table-wrap">
+        <table>
+          <caption class="label">Share of COMEX's reopening gap explained by the perp's weekend move</caption>
+          <thead><tr><th scope="col">Metal</th><th scope="col" class="r">Weekends</th><th scope="col" class="r">Explained (R²)</th><th scope="col" class="r">Slope</th><th scope="col" class="r hide-sm">Median weekend volume</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Gold</th><td class="num r">42</td><td class="num r">62%</td><td class="num r">0.73</td><td class="num r hide-sm">$25.1m</td></tr>
+            <tr><th scope="row">Silver</th><td class="num r">43</td><td class="num r">47%</td><td class="num r">0.68</td><td class="num r hide-sm">$24.6m</td></tr>
+            <tr><th scope="row">Platinum</th><td class="num r">38</td><td class="num r">29%</td><td class="num r">0.86</td><td class="num r hide-sm">$0.6m</td></tr>
+            <tr><th scope="row">Copper</th><td class="num r">40</td><td class="num r">11%</td><td class="num r">0.25</td><td class="num r hide-sm">$2.5m</td></tr>
+          </tbody>
+        </table>
+        <p class="table-note">Weekends from December 2025 to 13 December 2026. A longer gold sample on an older perp (PAXG, 75 weekends from March 2025) gives 46%.</p>
+      </div>
+      <div class="prose">
+        <p><b>Gold and silver carry real information.</b> The gold perp explains 62% of the reopening gap, the same as the earlier study found. Silver explains 47%, where the earlier study found nothing on about 24 weekends. Platinum is weaker and copper weaker still.</p>
+        <p><b>The perp overshoots.</b> The slopes are below one: COMEX reopens with about 70% of the gold perp's weekend move.</p>
+        <p><b>On weekdays the perp simply tracks COMEX.</b> On hourly prices the two move together, with a correlation of 0.97 to 1.00 across the four metals, and neither predicts the other's next hour. So anything the perp adds, it adds at the weekend.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="timing">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>When it knows</h2>
+      <p>The same test, using only the perp's move up to a given number of hours before COMEX reopens.</p>
+    </div>
+    <div class="section-body">
+      <div class="wm-grid-4" id="wm-timing"><noscript><p class="note">The charts need JavaScript. One hour before the reopen the gold perp explains 27% of the gap; at the reopen, 75%.</p></noscript></div>
+      <p class="note">Share of the gap explained, by hours before the reopen. These charts use only the weekends with hourly perp prices (from late May 2026), so the final figures differ from the table above.</p>
+      <div class="prose">
+        <p><b>Most of it arrives in the final hour.</b> An hour before the reopen the gold perp explains about a quarter of the gap. At the reopen it explains three quarters. Silver goes from 28% to 54%.</p>
+        <p><b>I can't tell whether the perp is finding the price or reading it.</b> The final hour is when other markets wake up: CME runs a pre-open that shows an indicative opening price. The data here can't separate the two.</p>
+        <p><b>Either way, a hedger has about an hour.</b> In that hour the gold perp trades a median of $0.85m.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="hedge">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Can a book hedge on it?</h2>
+      <p>Gold. Each weekend's hedge is sized using earlier weekends only.</p>
+    </div>
+    <div class="section-body">
+      <div class="prose">
+        <p>A book holds gold over the weekend and can't trade COMEX. It sells or buys the perp against its position and closes the hedge when COMEX reopens. I tested two versions: hedge every weekend from Friday's close, and hedge only once the perp has moved 0.5%. I fixed the 0.5% before looking at any hedge result.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption class="label">Cut in the typical Monday gap, after fees, funding and slippage</caption>
+          <thead><tr><th scope="col">Hedge</th><th scope="col" class="r">Newer perp</th><th scope="col" class="r">Older perp</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">After a 0.5% shock</th><td class="num r">1–3%</td><td class="num r">6–7%</td></tr>
+            <tr><th scope="row">Every weekend</th><td class="num r">18–29%</td><td class="num r">16–20%</td></tr>
+            <tr><th scope="row">Every weekend, latest 11</th><td class="num r">−45 to −20%</td><td class="num r">−37 to −22%</td></tr>
+            <tr><th scope="row">Cost per hedge</th><td class="num r">19–31 bp</td><td class="num r">9–17 bp</td></tr>
+          </tbody>
+        </table>
+        <p class="table-note">Each range runs from low to high assumed cost. The typical Monday gap in gold was 59 basis points, and a negative figure means the hedged book did worse than the unhedged one. The newer perp is the trade[XYZ] gold contract, where the volume is (22 weekends tested). The older one is PAXG, a perp on tokenised gold (55 weekends).</p>
+      </div>
+      <div class="prose">
+        <p><b>Hedging after a shock barely helps.</b> By the time the perp has moved 0.5%, most of the gap has already happened. What is left to hedge is small, and a round trip costs 9 to 31 basis points against a typical gap of 59.</p>
+        <p><b>Hedging every weekend helped overall and hurt recently.</b> Over the whole sample it cut risk by 16% to 29%. Over the latest 11 weekends, which were quiet, the costs were larger than the risk removed.</p>
+        <p><b>The market is small.</b> The gold perp trades a median of $25.1m over a weekend. At a tenth of that volume, a book could hedge about $2.5m of gold. One COMEX gold contract is 100 ounces, about $0.37m at December 2026 prices.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="live">
+  <div class="wrap">
+    <div class="section-head"><h2>A live check</h2></div>
+    <div class="section-body">
+      <div class="prose">
+        <p>The same fit runs as a Sunday-night forecast: where each metal should reopen, with an 80% range taken from past forecast errors, using the perp's price at that moment. Each forecast is saved and committed before COMEX reopens, so its timestamp can be checked against the commit history. The first run was on Sunday 20 December 2026.</p>
+        <p>One weekend is a demonstration, not a test. On past weekends the 80% range held the gold gap 77% of the time, so it is slightly too narrow.</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn" href="https://github.com/edgarcoates/weekend-metals-discovery/blob/main/results/live_forecasts.csv" rel="noopener">The forecast log</a>
+        <a class="btn" href="https://github.com/edgarcoates/weekend-metals-discovery#a-live-check" rel="noopener">How the first run did</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="limits">
+  <div class="wrap">
+    <div class="section-head"><h2>Limits</h2></div>
+    <div class="section-body">
+      <div class="prose">
+        <p>This is a study of a small, new market on about 40 weekends per metal. A few large weekends matter, and none of it is a trading strategy.</p>
+      </div>
+      <dl class="deflist">
+        <div><dt>COMEX prices</dt><dd>Free hourly data from Yahoo. Its last price each day is the official settlement price, fixed in the early afternoon New York time (13:30 for gold), not the last trade at 17:00. So I take COMEX at 16:00 on Friday and subtract the perp's move from 16:00 to 17:00, when both markets were open.</dd></div>
+        <div><dt>Older weekends</dt><dd>Hyperliquid keeps about 5,000 price bars per bar size, so older weekends use 2-hour or 4-hour perp prices that can be up to three hours old.</dd></div>
+        <div><dt>Costs</dt><dd>Fees are my reading of Hyperliquid's published schedule. Slippage of 2 to 10 basis points a side is an assumed range, not a measurement. Funding is the actual hourly rate, always counted as a cost.</dd></div>
+        <div><dt>Capacity</dt><dd>A rule of thumb (a tenth of traded volume), not a measurement of the order book.</dd></div>
+        <div><dt>Not compared</dt><dd>CME's own weekend contracts. I tried with free data for the 1-ounce gold contract and dropped it: the series looked like it mixed contract months. It needs CME's own data.</dd></div>
+        <div><dt>Not counted</dt><dd>Margin on Hyperliquid, the risk of the venue itself, and the difference between the perp and the COMEX contract month.</dd></div>
+        <div><dt>How it was built</dt><dd>In Python, written with Claude Code. I set the question and the rules: fix the method before looking at the results, and report what did not work.</dd></div>
+      </dl>
+      <ul class="tags" aria-label="Technologies">
+        <li>Python</li><li>pandas</li><li>Price discovery</li><li>Futures and perps</li><li>Walk-forward testing</li><li>Claude Code</li>
+      </ul>
+      <div class="btn-row">
+        <a class="btn primary" href="https://github.com/edgarcoates/weekend-metals-discovery" rel="noopener">Repository</a>
+        <a class="btn" href="https://github.com/edgarcoates/weekend-metals-discovery/blob/main/README.md" rel="noopener">README</a>
+        <a class="btn" href="market-making-lab.html">Next project: Market-Making Lab</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap"><span>© 2026 Edgar Coates</span><a href="../index.html">Back to the main page</a></div>
+</footer>
+
+<script src="../assets/js/main.js" defer></script>
+<script type="module" src="weekend-metals/app.js"></script>
+</body>
+</html>

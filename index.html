@@ -335,6 +335,42 @@
   <div class="wrap">
     <div class="section-head"><h2>Projects</h2></div>
     <div class="section-body">
+      <article class="project" data-lens="m">
+        <p class="label">Price discovery · Metals · Python</p>
+        <h3><a href="projects/weekend-metals.html">Weekend Metals Price Discovery</a></h3>
+        <p>COMEX's main metals futures shut for the weekend, while perpetual futures on Hyperliquid keep trading. I tested whether the weekend price shows where COMEX will reopen on Sunday, across gold, silver, platinum and copper. It does for gold and silver, but mostly in the final hour before the reopen, and hedging on it removes little risk once costs are counted.</p>
+        <div class="mini-stats">
+          <div><b>62%</b><span>of gold's reopening gap explained</span></div>
+          <div><b>27% → 75%</b><span>an hour before the reopen, then at it</span></div>
+          <div><b>1–7%</b><span>risk cut from hedging after a shock</span></div>
+          <div><b>163</b><span>weekends across four metals</span></div>
+        </div>
+        <ul class="tags" aria-label="Technologies">
+          <li>Python</li><li>pandas</li><li>Price discovery</li><li>Futures and perps</li><li>Walk-forward testing</li><li>Claude Code</li>
+        </ul>
+        <div class="btn-row">
+          <a class="btn primary" href="projects/weekend-metals.html">Read the findings</a>
+          <a class="btn" href="https://github.com/edgarcoates/weekend-metals-discovery" rel="noopener">Code on GitHub</a>
+        </div>
+      </article>
+      <article class="project" data-lens="m a i">
+        <p class="label">Market microstructure · Reinforcement learning</p>
+        <h3><a href="projects/market-making-lab.html">Market-Making Lab</a></h3>
+        <p>A simulated market in which trading agents learn how to quote prices. It runs on a limit order book with informed and uninformed traders and calm and volatile periods. An agent told whether the market is volatile reached the same quotes as my best hand-written rule, and beat it when the market changed. A second agent is told nothing and reads realised volatility and its own toxic fills: it keeps up while informed traders are few and falls behind when they are many. You can watch either trade, or quote against them, in the browser.</p>
+        <div class="mini-stats">
+          <div><b>+73%</b><span>profit over my best rule, no informed traders</span></div>
+          <div><b>7 of 7</b><span>markets where the told agent matched or beat the rule</span></div>
+          <div><b>80%</b><span>accuracy of the second agent's volatility read</span></div>
+          <div><b>28</b><span>automated tests</span></div>
+        </div>
+        <ul class="tags" aria-label="Technologies">
+          <li>JavaScript</li><li>Limit order book</li><li>Market microstructure</li><li>Q-learning</li><li>Simulation</li>
+        </ul>
+        <div class="btn-row">
+          <a class="btn primary" href="projects/market-making-lab.html">See the live market</a>
+          <a class="btn" href="https://github.com/edgarcoates/edgarcoates.github.io/tree/main/projects/market-making-lab" rel="noopener">Code on GitHub</a>
+        </div>
+      </article>
       <article class="project" data-lens="a">
         <p class="label">Multi-agent system · Python</p>
         <h3><a href="projects/agentic-job-matcher.html">Agentic Job Matcher</a></h3>
@@ -351,24 +387,6 @@
         <div class="btn-row">
           <a class="btn primary" href="projects/agentic-job-matcher.html">Read how it works</a>
           <a class="btn" href="https://github.com/edgarcoates/agentic-job-matcher" rel="noopener">Code on GitHub</a>
-        </div>
-      </article>
-      <article class="project" data-lens="m a i">
-        <p class="label">Market microstructure · Reinforcement learning</p>
-        <h3><a href="projects/market-making-lab.html">Market-Making Lab</a></h3>
-        <p>A simulated market in which a trading agent learns how to quote prices. It runs on a limit order book with informed and uninformed traders and calm and volatile periods. The agent reached the same quotes as my best hand-written rule, and beat it on both profit and risk when the market changed. You can watch it trade or quote against it in the browser.</p>
-        <div class="mini-stats">
-          <div><b>+73%</b><span>profit over my best hand-written rule when no traders are informed</span></div>
-          <div><b>7 of 7</b><span>markets where it did at least as well as the rule</span></div>
-          <div><b>88%</b><span>less variation than a fixed quote</span></div>
-          <div><b>24</b><span>automated tests</span></div>
-        </div>
-        <ul class="tags" aria-label="Technologies">
-          <li>JavaScript</li><li>Limit order book</li><li>Market microstructure</li><li>Q-learning</li><li>Simulation</li>
-        </ul>
-        <div class="btn-row">
-          <a class="btn primary" href="projects/market-making-lab.html">See the live market</a>
-          <a class="btn" href="https://github.com/edgarcoates/edgarcoates.github.io/tree/main/projects/market-making-lab" rel="noopener">Code on GitHub</a>
         </div>
       </article>
       <div class="duo">

@@ -268,12 +268,13 @@
         <div><dt>The market</dt><dd>One instrument and one-lot orders. The competing dealers never change their quotes.</dd></div>
         <div><dt>The book</dt><dd>Quotes are replaced every step, so a place in the queue does not carry over to the next step.</dd></div>
         <div><dt>The comparison</dt><dd>The rule is one I wrote. A rule tuned by hand for each market could match the agent. The agent's advantage is that it needs no retuning.</dd></div>
-        <div><dt>The agent</dt><dd>The first agent is told whether the market is calm or volatile. The second estimates it, using settings I chose (8 moves, 1.3 ticks, 20 steps). I set the 1.3-tick threshold knowing how far the value moves in each state; a real trader would not know that. A table works here because there are at most 78 situations and 9 quotes.</dd></div>
+        <div><dt>The agent</dt><dd>The first agent is told whether the market is calm or volatile. The second estimates it, using fixed settings (8 moves, 1.3 ticks, 20 steps). The 1.3-tick threshold was set knowing how far the value moves in each state; a real trader would not know that. A table works here because there are at most 78 situations and 9 quotes.</dd></div>
         <div><dt>Informed flow</dt><dd>The share of informed traders is fixed within each market. So toxic fills mostly help the second agent spot volatile periods sooner; they do not tell it that the mix of traders has changed.</dd></div>
         <div><dt>The measure</dt><dd>The size of the inventory penalty is a number I chose. A smaller penalty gives an agent that earns more and takes more risk than the rule.</dd></div>
+        <div><dt>How it was built</dt><dd>The second agent and its experiments were written with Claude Code, to a design I set: it must work out both signals for itself, and the write-up must say where it does worse.</dd></div>
       </dl>
       <ul class="tags" aria-label="Technologies">
-        <li>JavaScript</li><li>Limit order book</li><li>Market microstructure</li><li>Q-learning</li><li>Simulation</li><li>node:test</li>
+        <li>JavaScript</li><li>Limit order book</li><li>Market microstructure</li><li>Q-learning</li><li>Simulation</li><li>node:test</li><li>Claude Code</li>
       </ul>
       <div class="btn-row">
         <a class="btn primary" href="https://github.com/edgarcoates/edgarcoates.github.io/tree/main/projects/market-making-lab" rel="noopener">Source code</a>
