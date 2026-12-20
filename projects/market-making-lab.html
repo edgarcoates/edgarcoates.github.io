@@ -57,7 +57,7 @@
       <div><b>+73%</b><span>profit over my best hand-written rule when no traders are informed</span></div>
       <div><b>7 of 7</b><span>markets where the agent did at least as well as the rule</span></div>
       <div><b>88%</b><span>less variation than a fixed quote</span></div>
-      <div><b>27</b><span>automated tests</span></div>
+      <div><b>28</b><span>automated tests</span></div>
     </div>
     <div class="btn-row">
       <a class="btn primary" href="#market">See the live market</a>
@@ -241,7 +241,7 @@
       </div>
       <div class="funnel" id="changes">
         <h3 class="sub-h">When the market changes</h3>
-        <p class="note">I wrote the rule for a market where 40% of traders are informed. Here the rule is left as written, and new agents are trained for each market. Each row shows average profit per episode and mean ÷ sd, over 5,000 episodes.</p>
+        <p class="note">I wrote the rule for a market where 40% of traders are informed. Here the rule is left as written, and new agents are trained for each market. The last agent is the exception: one agent trained on all seven markets in turn and never told which one it is in. Each row shows average profit per episode and mean ÷ sd, over 5,000 episodes.</p>
         <div id="sweep" class="pairs"></div>
       </div>
       <div class="prose">
@@ -250,6 +250,8 @@
         <p><b>From 20% informed upwards the two are identical.</b> The agent arrives at the rule's quotes each time. In none of the seven markets did it do worse.</p>
         <p><b>The agent that reads its own signals keeps up only while informed traders are few.</b> With 0% or 10% informed it matches the agent that is told (44.3 and 34.5 ticks). With 20% it earns slightly more (20.4 against 19.2) with more risk. With 30% and 40% it falls behind (14.3 against 16.2, then 8.5 against 13.4). With 50% or more it stops quoting.</p>
         <p><b>Why.</b> Its volatility signal is right 80% of the time. The other 20% it is quoting into a volatile market it has not yet noticed, and informed traders pick it off. The more informed traders there are, the more those mistakes cost, until they cost more than the spread earns.</p>
+        <p><b>One agent for all seven markets did not work.</b> Trained on all the markets in turn and never told which one it is in, it earns less than the rule in every market: 25.1 ticks against 25.6 with no informed traders, falling to 2.0 against 7.4 with 60%. It settled on one cautious way of quoting and used it everywhere.</p>
+        <p><b>Why that fails.</b> To quote well everywhere it would have to work out which market it is in, and its fills do not tell it in time. Over one episode of about 30 fills, the share that are toxic is usually between 4% and 20% when no traders are informed, and between 13% and 38% when 20% are. The ranges overlap, so one episode is not enough evidence.</p>
       </div>
     </div>
   </div>

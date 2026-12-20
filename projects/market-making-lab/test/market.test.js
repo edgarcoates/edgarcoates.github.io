@@ -144,3 +144,10 @@ test("the reading agent uses a bigger table: inventory x volatility x toxic fill
   assert.notEqual(agent.state(0, false, { highVol: false, toxicLevel: 0 }), agent.state(0, false, { highVol: true, toxicLevel: 2 }));
   assert.equal(agent.state(0, true, { highVol: false, toxicLevel: 0 }), agent.state(0, false, { highVol: false, toxicLevel: 0 }), "it must ignore the true state");
 });
+
+test("training across several markets takes them in turn", () => {
+  const agent = new QAgent({ reads: { vol: true, toxic: true } });
+  const seen = [];
+  for (const p of train(agent, makeRng(1), { episodes: 4, informedShares: [0, 0.6], report: 1 })) seen.push(p.informedShare);
+  assert.deepEqual(seen, [0, 0.6, 0, 0.6]);
+});

@@ -13,10 +13,10 @@ function histogram(pnls, lo, hi, bins) {
   return counts;
 }
 
-function trainAgent({ seesRegime = true, reads = null, params = {} } = {}) {
+function trainAgent({ seesRegime = true, reads = null, params = {}, informedShares = null } = {}) {
   const agent = new QAgent({ seesRegime, reads });
   const curve = [];
-  for (const p of train(agent, makeRng(TRAIN_SEED), { params, episodes: TRAIN_EPISODES, report: 1000 })) curve.push({ episode: p.episode, meanPnl: round(p.meanPnl) });
+  for (const p of train(agent, makeRng(TRAIN_SEED), { params, informedShares, episodes: TRAIN_EPISODES, report: 1000 })) curve.push({ episode: p.episode, meanPnl: round(p.meanPnl) });
   return { agent, curve };
 }
 
@@ -51,18 +51,28 @@ const results = strategies.map((s) => {
 
 // The same comparison in markets with more or fewer informed traders. The rule stays as written;
 // a new agent is trained for each market.
-const sweep = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((informedShare) => {
+// One agent for all seven markets. It is trained on them in turn, with the same 20,000 episodes in
+// total, and is never told which market it is in. The second one reads volatility only, to show
+// what the toxic-fill signal adds.
+const SHARES = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
+const one = trainAgent({ reads: BOTH, informedShares: SHARES });
+const oneVolOnly = trainAgent({ reads: { vol: true }, informedShares: SHARES });
+const sweep = SHARES.map((informedShare) => {
   const params = { informedShare };
   const t = trainAgent({ params });
   const a = evaluate(t.agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
   const r = evaluate(cautiousRule(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
   const rd = evaluate(trainAgent({ reads: BOTH, params }).agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
+  const o = evaluate(one.agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
+  const ov = evaluate(oneVolOnly.agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
   const flat = (v) => { const d = t.agent.describe(v).find((x) => x.inventory === 0); return { bid: d.bid, ask: d.ask }; };
   return {
     informedShare,
     agent: { mean: round(a.mean), sd: round(a.sd), ratio: round(a.ratio), lossRate: round(a.lossRate, 3) },
     rule: { mean: round(r.mean), sd: round(r.sd), ratio: round(r.ratio), lossRate: round(r.lossRate, 3) },
     reader: { mean: round(rd.mean), sd: round(rd.sd), ratio: round(rd.ratio), lossRate: round(rd.lossRate, 3), fillsPerEpisode: round(rd.fillsPerEpisode, 1) },
+    one: { mean: round(o.mean), sd: round(o.sd), ratio: round(o.ratio), lossRate: round(o.lossRate, 3), fillsPerEpisode: round(o.fillsPerEpisode, 1) },
+    oneVolOnly: { mean: round(ov.mean), sd: round(ov.sd), ratio: round(ov.ratio), lossRate: round(ov.lossRate, 3) },
     calmFlat: flat(false), volatileFlat: flat(true)
   };
 });
@@ -89,15 +99,44 @@ function signalQuality() {
   }
   return { volFlagRight: round(volRight / steps, 3), informedFillsFlaggedToxic: round(informedToxic / informedFills, 3), uninformedFillsFlaggedToxic: round(otherToxic / otherFills, 3) };
 }
-// The reading agent's quote with no position, for each combination of its two signals.
-const readerFlat = [false, true].flatMap((highVol) => [0, 1, 2].map((toxicLevel) => {
-  const d = reader.agent.describe(false, { highVol, toxicLevel }).find((x) => x.inventory === 0);
+// Could an agent tell which market it is in from its fills? For each market, run the lean rule (which
+// always quotes) and record the share of its fills in an episode that were toxic. If the ranges for
+// two markets overlap, one episode is not enough to tell them apart.
+function toxicShareByMarket() {
+  return SHARES.map((informedShare) => {
+    const market = new Market(makeRng(TEST_SEED), { informedShare }), rule = skewRule(1);
+    const shares = [];
+    let fills = 0;
+    for (let ep = 0; ep < 1000; ep++) {
+      market.reset();
+      let n = 0, toxic = 0;
+      while (!market.done) {
+        const out = market.step(ACTIONS[rule(market.inventory)]);
+        const next = Math.round(out.value);
+        for (const f of out.trades) {
+          if (f.maker !== "mm") continue;
+          n += 1;
+          if ((f.takerSide === "sell" ? next - f.price : f.price - next) < 0) toxic += 1;
+        }
+      }
+      fills += n;
+      if (n > 0) shares.push(toxic / n);
+    }
+    shares.sort((a, b) => a - b);
+    const at = (q) => round(shares[Math.floor(q * shares.length)]);
+    return { informedShare, fillsPerEpisode: round(fills / 1000, 1), low: at(0.1), median: at(0.5), high: at(0.9) };
+  });
+}
+// A reading agent's quote with no position, for each combination of its two signals.
+const flatQuotes = (agent) => [false, true].flatMap((highVol) => [0, 1, 2].map((toxicLevel) => {
+  const d = agent.describe(false, { highVol, toxicLevel }).find((x) => x.inventory === 0);
   return { highVol, toxicLevel, bid: d.bid, ask: d.ask };
 }));
+const readerFlat = flatQuotes(reader.agent), oneFlat = flatQuotes(one.agent);
 const settings = new Signals();
 
 const out = {
-  signals: { window: settings.window, threshold: settings.threshold, memory: settings.memory, quality: signalQuality() }, readerFlat,
+  signals: { window: settings.window, threshold: settings.threshold, memory: settings.memory, quality: signalQuality() }, readerFlat, oneFlat, toxicShareByMarket: toxicShareByMarket(),
   readerTable: reader.agent.q.map((row) => row.map((x) => round(x, 4))),
   params: DEFAULTS, trainSeed: TRAIN_SEED, testSeed: TEST_SEED, testEpisodes: TEST_EPISODES, trainEpisodes: TRAIN_EPISODES,
   histogramRange: HIST, results, curve: full.curve,
@@ -113,4 +152,7 @@ console.log("calm    ", q(out.policy.calm));
 console.log("volatile", q(out.policy.volatile));
 console.log("signal quality", JSON.stringify(out.signals.quality));
 for (const x of readerFlat) console.log("reader, no position, high vol", x.highVol, "toxic level", x.toxicLevel, "->", `${x.bid}/${x.ask}`);
+for (const x of out.toxicShareByMarket) console.log("toxic share of fills,", x.informedShare, "informed: 10th pct", x.low, "median", x.median, "90th pct", x.high, "fills per episode", x.fillsPerEpisode);
+for (const x of oneFlat) console.log("one agent, no position, high vol", x.highVol, "toxic level", x.toxicLevel, "->", `${x.bid}/${x.ask}`);
+for (const s of sweep) console.log(s.informedShare, "ONE", s.one.mean, s.one.sd, s.one.ratio, "fills", s.one.fillsPerEpisode, "| one, vol only", s.oneVolOnly.mean, s.oneVolOnly.sd, s.oneVolOnly.ratio);
 for (const s of sweep) console.log(s.informedShare, "told", s.agent.mean, s.agent.sd, s.agent.ratio, "| reader", s.reader.mean, s.reader.sd, s.reader.ratio, "fills", s.reader.fillsPerEpisode, "| rule", s.rule.mean, s.rule.sd, s.rule.ratio, "| flat quotes calm", `${s.calmFlat.bid}/${s.calmFlat.ask}`, "volatile", `${s.volatileFlat.bid}/${s.volatileFlat.ask}`);

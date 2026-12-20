@@ -19,7 +19,7 @@ npm test
 npm run experiment
 ```
 
-`npm test` runs 27 tests of the order book, the market's accounting, the signals and the agents. `npm run experiment` trains the agents, tests every strategy on the same 5,000 episodes, and rewrites `results.json` and `results.js`, which hold every number shown on the page. Runs are seeded, so the output is the same each time.
+`npm test` runs 28 tests of the order book, the market's accounting, the signals and the agents. `npm run experiment` trains the agents, tests every strategy on the same 5,000 episodes, and rewrites `results.json` and `results.js`, which hold every number shown on the page. Runs are seeded, so the output is the same each time.
 
 ## Three agents
 
@@ -80,6 +80,36 @@ The rule is left as written. New agents are trained for each market.
 
 The more informed traders there are, the more it matters to know the market's state at once, not a few steps late.
 
+### One agent for all seven markets
+
+The agents above are retrained for each market, so each one knows its market from training. A harder test: train one reading agent on all seven markets in turn, with the same 20,000 episodes in total, and never tell it which market it is in.
+
+| Traders informed | One agent: mean | Mean ÷ sd | One agent, volatility only: mean | Mean ÷ sd | Rule: mean | Mean ÷ sd |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0% | 25.12 | 1.85 | 27.73 | 1.93 | 25.62 | 1.95 |
+| 10% | 20.03 | 1.56 | 23.03 | 1.65 | 22.29 | 1.81 |
+| 20% | 15.92 | 1.32 | 19.05 | 1.43 | 19.20 | 1.66 |
+| 30% | 12.02 | 1.02 | 14.72 | 1.10 | 16.19 | 1.50 |
+| 40% | 8.50 | 0.73 | 10.58 | 0.80 | 13.35 | 1.29 |
+| 50% | 5.34 | 0.49 | 6.42 | 0.51 | 10.45 | 1.10 |
+| 60% | 1.96 | 0.19 | 2.00 | 0.16 | 7.41 | 0.84 |
+
+**It did not work.** The one agent earns less than the hand-written rule in all seven markets. It settled on a single cautious way of quoting (with no position, the same quotes as the agent trained for the 40% market) and used it everywhere. Adding the toxic-fill signal made it slightly worse than reading volatility alone.
+
+**Why.** To quote well in every market it would have to work out which market it is in, and its fills do not tell it in time. The share of a market maker's fills that are toxic, over one 200-step episode with about 30 fills:
+
+| Traders informed | 10th percentile | Median | 90th percentile |
+|---:|---:|---:|---:|
+| 0% | 0.04 | 0.11 | 0.20 |
+| 10% | 0.09 | 0.19 | 0.31 |
+| 20% | 0.13 | 0.25 | 0.38 |
+| 30% | 0.18 | 0.31 | 0.44 |
+| 40% | 0.22 | 0.35 | 0.49 |
+| 50% | 0.27 | 0.41 | 0.54 |
+| 60% | 0.31 | 0.46 | 0.59 |
+
+Neighbouring markets overlap almost completely. An episode that shows 25% toxic fills could come from any market between 10% and 40% informed. Thirty fills are too few to tell how informed the flow is, and my toxic-fill signal only looks back 20 steps, so it cannot build up that evidence anyway.
+
 ## How the agents learn
 
 - **What they choose:** a bid distance and an ask distance, each 1, 2 or 3 ticks from the reference price (9 quotes).
@@ -97,4 +127,4 @@ The inventory penalty is a chosen number. A smaller penalty gives agents that ea
 
 ## Not built
 
-One agent trained across all seven markets, so that it has to work out from its fills which market it is in.
+A slower signal (the share of toxic fills over hundreds of fills) and episodes long enough for it to settle, so that one agent could learn which market it is in.

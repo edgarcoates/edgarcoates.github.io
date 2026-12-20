@@ -110,13 +110,16 @@ export class QAgent {
 }
 
 // Train for `episodes` episodes. Returns a generator so a page can draw progress as it goes.
-export function* train(agent, rng, { episodes = 20000, params = {}, signalSettings = {}, alpha = 0.02, gamma = 0.98, epsStart = 1, epsEnd = 0.02, report = 500 } = {}) {
+// If `informedShares` is given, the episodes take those markets in turn, so one agent has to cope
+// with all of them without being told which one it is in.
+export function* train(agent, rng, { episodes = 20000, params = {}, informedShares = null, signalSettings = {}, alpha = 0.02, gamma = 0.98, epsStart = 1, epsEnd = 0.02, report = 500 } = {}) {
   const market = new Market(rng, params);
   const signals = new Signals(signalSettings);
   let window = 0;
   for (let ep = 0; ep < episodes; ep++) {
     const eps = Math.max(epsEnd, epsStart - (epsStart - epsEnd) * (ep / (episodes * 0.7)));
     const lr = alpha * (1 - 0.9 * ep / episodes);
+    if (informedShares) market.p.informedShare = informedShares[ep % informedShares.length];
     market.reset();
     signals.reset();
     let s = agent.state(0, market.volatile, signals);
@@ -131,7 +134,7 @@ export function* train(agent, rng, { episodes = 20000, params = {}, signalSettin
     }
     window += market.pnl;
     if ((ep + 1) % report === 0) {
-      yield { episode: ep + 1, episodes, meanPnl: window / report, epsilon: eps };
+      yield { episode: ep + 1, episodes, meanPnl: window / report, epsilon: eps, informedShare: market.p.informedShare };
       window = 0;
     }
   }

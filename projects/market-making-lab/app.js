@@ -325,6 +325,7 @@ function initResults() {
     row.innerHTML = `<p class="pair-head"><b>${Math.round(x.informedShare * 100)}% informed</b><span>${better ? "Agent told the state is ahead of the rule on both measures" : "Agent told the state and the rule: same quotes, same result"}</span></p>` +
       `<div class="bar-row"><div class="cap"><span>Agent told the state</span><b>${fmt(x.agent.mean)} · ${x.agent.ratio.toFixed(2)}</b></div><div class="track"><div class="fill" style="width:${(x.agent.mean / top) * 100}%"></div></div></div>` +
       `<div class="bar-row"><div class="cap"><span>Agent reading its own signals</span><b>${fmt(x.reader.mean)} · ${x.reader.ratio.toFixed(2)}</b></div><div class="track"><div class="fill reader" style="width:${(Math.max(0, x.reader.mean) / top) * 100}%"></div></div></div>` +
+      `<div class="bar-row"><div class="cap"><span>One agent for all seven markets</span><b>${fmt(x.one.mean)} · ${x.one.ratio.toFixed(2)}</b></div><div class="track"><div class="fill reader" style="width:${(Math.max(0, x.one.mean) / top) * 100}%"></div></div></div>` +
       `<div class="bar-row"><div class="cap"><span>Hand-written rule</span><b>${fmt(x.rule.mean)} · ${x.rule.ratio.toFixed(2)}</b></div><div class="track"><div class="fill rule" style="width:${(x.rule.mean / top) * 100}%"></div></div></div>`;
     sweep.appendChild(row);
   }
