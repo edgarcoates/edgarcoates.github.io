@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { makeRng } from "../src/rng.js";
 import { DEFAULTS, Market, ACTIONS } from "../src/market.js";
 import { fixed, skewRule, cautiousRule, QAgent, Signals, train, evaluate } from "../src/agents.js";
+import { fitRegimes } from "../src/regimes.js";
 
 const TRAIN_SEED = 1, TEST_SEED = 7, TEST_EPISODES = 5000, TRAIN_EPISODES = 20000;
 const round = (x, dp = 2) => +x.toFixed(dp);
@@ -13,12 +14,29 @@ function histogram(pnls, lo, hi, bins) {
   return counts;
 }
 
-function trainAgent({ seesRegime = true, reads = null, params = {}, informedShares = null } = {}) {
-  const agent = new QAgent({ seesRegime, reads });
+function trainAgent({ seesRegime = true, reads = null, levels = 2, params = {}, informedShares = null, signalSettings = {} } = {}) {
+  const agent = new QAgent({ seesRegime, reads, levels });
   const curve = [];
-  for (const p of train(agent, makeRng(TRAIN_SEED), { params, informedShares, episodes: TRAIN_EPISODES, report: 1000 })) curve.push({ episode: p.episode, meanPnl: round(p.meanPnl) });
+  for (const p of train(agent, makeRng(TRAIN_SEED), { params, informedShares, signalSettings, episodes: TRAIN_EPISODES, report: 1000 })) curve.push({ episode: p.episode, meanPnl: round(p.meanPnl) });
   return { agent, curve };
 }
+
+// The regime filter needs the market's volatility levels and its switch probability. It is not told
+// them: they are fitted to the price moves of 1,000 training episodes. Quotes do not affect prices,
+// so any strategy will do for collecting them.
+const FIT_EPISODES = 1000;
+function fitFilter(params, levels) {
+  const market = new Market(makeRng(TRAIN_SEED), params), episodes = [];
+  for (let ep = 0; ep < FIT_EPISODES; ep++) {
+    market.reset();
+    const moves = [];
+    while (!market.done) { const out = market.step(ACTIONS[fixed(2)()]); moves.push(Math.round(out.value) - out.ref); }
+    episodes.push(moves);
+  }
+  return fitRegimes(episodes, levels);
+}
+const regimes = fitFilter({}, 2);
+const FILTER = { regimes };   // signal settings for the agents that read volatility with the filter
 
 const blind = trainAgent({ seesRegime: false });
 const full = trainAgent({ seesRegime: true });
@@ -27,6 +45,9 @@ const BOTH = { vol: true, toxic: true };
 const readsVol = trainAgent({ reads: { vol: true } });
 const readsToxic = trainAgent({ reads: { toxic: true } });
 const reader = trainAgent({ reads: BOTH });
+// The same two agents, reading volatility with the regime filter instead of the 8-move average.
+const filterVol = trainAgent({ reads: { vol: true }, signalSettings: FILTER });
+const filterReader = trainAgent({ reads: BOTH, signalSettings: FILTER });
 const strategies = [
   { key: "fixed1", name: "Fixed, 1 tick each side", policy: fixed(1) },
   { key: "fixed2", name: "Fixed, 2 ticks each side", policy: fixed(2) },
@@ -36,12 +57,14 @@ const strategies = [
   { key: "learned", name: "Agent told whether the market is volatile", policy: full.agent.policy() },
   { key: "readsVol", name: "Agent reading realised volatility only", policy: readsVol.agent.policy() },
   { key: "readsToxic", name: "Agent reading toxic fills only", policy: readsToxic.agent.policy() },
-  { key: "reader", name: "Agent reading realised volatility and toxic fills", policy: reader.agent.policy() }
+  { key: "reader", name: "Agent reading realised volatility and toxic fills", policy: reader.agent.policy() },
+  { key: "filterVol", name: "Agent reading the regime filter only", policy: filterVol.agent.policy(), signalSettings: FILTER },
+  { key: "filterReader", name: "Agent reading the regime filter and toxic fills", policy: filterReader.agent.policy(), signalSettings: FILTER }
 ];
 const HIST = { lo: -200, hi: 200, bins: 40 };
 const results = strategies.map((s) => {
   // Every strategy faces the same 5,000 test episodes.
-  const r = evaluate(s.policy, makeRng(TEST_SEED), { episodes: TEST_EPISODES });
+  const r = evaluate(s.policy, makeRng(TEST_SEED), { episodes: TEST_EPISODES, signalSettings: s.signalSettings });
   return {
     key: s.key, name: s.name, mean: round(r.mean), sd: round(r.sd), ratio: round(r.ratio), p5: round(r.p5),
     lossRate: round(r.lossRate, 3), meanAbsInventory: round(r.meanAbsInventory), fillsPerEpisode: round(r.fillsPerEpisode, 1),
@@ -63,6 +86,8 @@ const sweep = SHARES.map((informedShare) => {
   const a = evaluate(t.agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
   const r = evaluate(cautiousRule(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
   const rd = evaluate(trainAgent({ reads: BOTH, params }).agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
+  const fr = evaluate(trainAgent({ reads: BOTH, params, signalSettings: FILTER }).agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params, signalSettings: FILTER });
+  const fv = evaluate(trainAgent({ reads: { vol: true }, params, signalSettings: FILTER }).agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params, signalSettings: FILTER });
   const o = evaluate(one.agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
   const ov = evaluate(oneVolOnly.agent.policy(), makeRng(TEST_SEED), { episodes: TEST_EPISODES, params });
   const flat = (v) => { const d = t.agent.describe(v).find((x) => x.inventory === 0); return { bid: d.bid, ask: d.ask }; };
@@ -71,6 +96,8 @@ const sweep = SHARES.map((informedShare) => {
     agent: { mean: round(a.mean), sd: round(a.sd), ratio: round(a.ratio), lossRate: round(a.lossRate, 3) },
     rule: { mean: round(r.mean), sd: round(r.sd), ratio: round(r.ratio), lossRate: round(r.lossRate, 3) },
     reader: { mean: round(rd.mean), sd: round(rd.sd), ratio: round(rd.ratio), lossRate: round(rd.lossRate, 3), fillsPerEpisode: round(rd.fillsPerEpisode, 1) },
+    filterVol: { mean: round(fv.mean), sd: round(fv.sd), ratio: round(fv.ratio), lossRate: round(fv.lossRate, 3), fillsPerEpisode: round(fv.fillsPerEpisode, 1) },
+    filterReader: { mean: round(fr.mean), sd: round(fr.sd), ratio: round(fr.ratio), lossRate: round(fr.lossRate, 3), fillsPerEpisode: round(fr.fillsPerEpisode, 1) },
     one: { mean: round(o.mean), sd: round(o.sd), ratio: round(o.ratio), lossRate: round(o.lossRate, 3), fillsPerEpisode: round(o.fillsPerEpisode, 1) },
     oneVolOnly: { mean: round(ov.mean), sd: round(ov.sd), ratio: round(ov.ratio), lossRate: round(ov.lossRate, 3) },
     calmFlat: flat(false), volatileFlat: flat(true)
@@ -80,24 +107,24 @@ const sweep = SHARES.map((informedShare) => {
 // How good are the two signals? Quote 2 ticks each side on the test episodes and compare each signal
 // with the truth the agent cannot see: the calm or volatile state, and whether a fill came from an informed trader.
 function signalQuality() {
-  const market = new Market(makeRng(TEST_SEED)), signals = new Signals();
-  let steps = 0, volRight = 0, informedFills = 0, informedToxic = 0, otherFills = 0, otherToxic = 0;
+  const market = new Market(makeRng(TEST_SEED)), signals = new Signals(), filtered = new Signals(FILTER);
+  let steps = 0, volRight = 0, filterRight = 0, informedFills = 0, informedToxic = 0, otherFills = 0, otherToxic = 0;
   for (let ep = 0; ep < TEST_EPISODES; ep++) {
-    market.reset(); signals.reset();
+    market.reset(); signals.reset(); filtered.reset();
     while (!market.done) {
-      const flag = signals.highVol;
+      const flag = signals.highVol, filterFlag = filtered.highVol;
       const out = market.step(ACTIONS[fixed(2)()]);
-      steps += 1; if (flag === out.wasVolatile) volRight += 1;
+      steps += 1; if (flag === out.wasVolatile) volRight += 1; if (filterFlag === out.wasVolatile) filterRight += 1;
       const next = Math.round(out.value);
       for (const f of out.trades) {
         if (f.maker !== "mm") continue;
         const toxic = (f.takerSide === "sell" ? next - f.price : f.price - next) < 0;
         if (f.informed) { informedFills += 1; if (toxic) informedToxic += 1; } else { otherFills += 1; if (toxic) otherToxic += 1; }
       }
-      signals.update(out);
+      signals.update(out); filtered.update(out);
     }
   }
-  return { volFlagRight: round(volRight / steps, 3), informedFillsFlaggedToxic: round(informedToxic / informedFills, 3), uninformedFillsFlaggedToxic: round(otherToxic / otherFills, 3) };
+  return { volFlagRight: round(volRight / steps, 3), filterFlagRight: round(filterRight / steps, 3), informedFillsFlaggedToxic: round(informedToxic / informedFills, 3), uninformedFillsFlaggedToxic: round(otherToxic / otherFills, 3) };
 }
 // Could an agent tell which market it is in from its fills? For each market, run the lean rule (which
 // always quotes) and record the share of its fills in an episode that were toxic. If the ranges for
@@ -133,9 +160,52 @@ const flatQuotes = (agent) => [false, true].flatMap((highVol) => [0, 1, 2].map((
   return { highVol, toxicLevel, bid: d.bid, ask: d.ask };
 }));
 const readerFlat = flatQuotes(reader.agent), oneFlat = flatQuotes(one.agent);
+
+// A market with four volatility levels instead of two, at 40% informed flow. The told agent is told
+// the level. The first reading agent still uses the 8-move average (high or low). The second uses a
+// four-level regime filter, fitted to this market's price moves, and acts on its most likely level.
+const LEVELS = [0.6, 1.0, 1.6, 2.4];
+function fourLevelMarket() {
+  const params = { sigmaLevels: LEVELS };
+  const fitted = fitFilter(params, LEVELS.length), settings = { regimes: fitted };
+  const score = (policy, signalSettings) => {
+    const r = evaluate(policy, makeRng(TEST_SEED), { episodes: TEST_EPISODES, params, signalSettings });
+    return { mean: round(r.mean), sd: round(r.sd), ratio: round(r.ratio), lossRate: round(r.lossRate, 3), fillsPerEpisode: round(r.fillsPerEpisode, 1) };
+  };
+  const rows = [
+    { key: "cautious", name: "Rule: lean, and step back in the two higher levels", ...score(cautiousRule()) },
+    { key: "learned", name: "Agent told the volatility level", ...score(trainAgent({ levels: LEVELS.length, params }).agent.policy()) },
+    { key: "reader", name: "Agent reading realised volatility and toxic fills", ...score(trainAgent({ reads: BOTH, params }).agent.policy()) },
+    { key: "filterVol", name: "Agent reading the regime filter only", ...score(trainAgent({ reads: { vol: true, volLevels: LEVELS.length }, params, signalSettings: settings }).agent.policy(), settings) },
+    { key: "filterReader", name: "Agent reading the regime filter and toxic fills", ...score(trainAgent({ reads: { ...BOTH, volLevels: LEVELS.length }, params, signalSettings: settings }).agent.policy(), settings) }
+  ];
+  // How well does each reading match the level the agent cannot see?
+  const market = new Market(makeRng(TEST_SEED), params), signals = new Signals(), filtered = new Signals(settings);
+  let steps = 0, exact = 0, near = 0, half = 0, averageHalf = 0;
+  for (let ep = 0; ep < TEST_EPISODES; ep++) {
+    market.reset(); signals.reset(); filtered.reset();
+    while (!market.done) {
+      const guess = filtered.volLevel, high = filtered.highVol, averageHigh = signals.highVol;
+      const out = market.step(ACTIONS[fixed(2)()]);
+      steps += 1;
+      if (guess === out.wasLevel) exact += 1;
+      if (Math.abs(guess - out.wasLevel) <= 1) near += 1;
+      if (high === out.wasVolatile) half += 1;
+      if (averageHigh === out.wasVolatile) averageHalf += 1;
+      signals.update(out); filtered.update(out);
+    }
+  }
+  return {
+    levels: LEVELS, fitted: { sigmas: fitted.sigmas.map((s) => round(s)), switchProb: round(fitted.switchProb, 3) }, rows,
+    quality: { levelRight: round(exact / steps, 3), withinOneLevel: round(near / steps, 3), halfRight: round(half / steps, 3), averageHalfRight: round(averageHalf / steps, 3) }
+  };
+}
+const fourLevels = fourLevelMarket();
 const settings = new Signals();
 
 const out = {
+  regimes: { sigmas: regimes.sigmas.map((s) => round(s)), switchProb: round(regimes.switchProb, 3), fittedOnEpisodes: FIT_EPISODES },
+  filterTable: filterVol.agent.q.map((row) => row.map((x) => round(x, 4))), fourLevels,
   signals: { window: settings.window, threshold: settings.threshold, memory: settings.memory, quality: signalQuality() }, readerFlat, oneFlat, toxicShareByMarket: toxicShareByMarket(),
   readerTable: reader.agent.q.map((row) => row.map((x) => round(x, 4))),
   params: DEFAULTS, trainSeed: TRAIN_SEED, testSeed: TEST_SEED, testEpisodes: TEST_EPISODES, trainEpisodes: TRAIN_EPISODES,
@@ -156,3 +226,7 @@ for (const x of out.toxicShareByMarket) console.log("toxic share of fills,", x.i
 for (const x of oneFlat) console.log("one agent, no position, high vol", x.highVol, "toxic level", x.toxicLevel, "->", `${x.bid}/${x.ask}`);
 for (const s of sweep) console.log(s.informedShare, "ONE", s.one.mean, s.one.sd, s.one.ratio, "fills", s.one.fillsPerEpisode, "| one, vol only", s.oneVolOnly.mean, s.oneVolOnly.sd, s.oneVolOnly.ratio);
 for (const s of sweep) console.log(s.informedShare, "told", s.agent.mean, s.agent.sd, s.agent.ratio, "| reader", s.reader.mean, s.reader.sd, s.reader.ratio, "fills", s.reader.fillsPerEpisode, "| rule", s.rule.mean, s.rule.sd, s.rule.ratio, "| flat quotes calm", `${s.calmFlat.bid}/${s.calmFlat.ask}`, "volatile", `${s.volatileFlat.bid}/${s.volatileFlat.ask}`);
+console.log("regime filter, fitted from prices:", JSON.stringify(out.regimes), "| true:", DEFAULTS.sigma, DEFAULTS.sigmaVolatile, DEFAULTS.switchProb);
+for (const s of sweep) console.log(s.informedShare, "told", s.agent.mean, "| reader", s.reader.mean, s.reader.ratio, "| filter only", s.filterVol.mean, s.filterVol.sd, s.filterVol.ratio, "| filter and toxic", s.filterReader.mean, s.filterReader.sd, s.filterReader.ratio, "| rule", s.rule.mean);
+console.log("four levels", JSON.stringify(fourLevels.levels), "fitted", JSON.stringify(fourLevels.fitted), "quality", JSON.stringify(fourLevels.quality));
+for (const r of fourLevels.rows) console.log("  ", r.name.padEnd(52), "mean", r.mean, "sd", r.sd, "ratio", r.ratio, "loss", r.lossRate, "fills", r.fillsPerEpisode);

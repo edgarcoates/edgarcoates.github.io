@@ -57,7 +57,7 @@
       <div><b>+73%</b><span>profit over my best hand-written rule when no traders are informed</span></div>
       <div><b>7 of 7</b><span>markets where the agent told the market's state did at least as well as the rule</span></div>
       <div><b>88%</b><span>less variation than a fixed quote</span></div>
-      <div><b>28</b><span>automated tests</span></div>
+      <div><b>37</b><span>automated tests</span></div>
     </div>
     <div class="btn-row">
       <a class="btn primary" href="#market">See the live market</a>
@@ -79,6 +79,7 @@
             <select id="strategy">
               <option value="learned">Agent told the state</option>
               <option value="reader">Agent reading its own signals</option>
+              <option value="filter">Agent reading the regime filter</option>
               <option value="cautious">Hand-written rule</option>
               <option value="fixed2">Fixed, 2 ticks each side</option>
               <option value="manual">Quote it yourself</option>
@@ -168,7 +169,7 @@
   <div class="wrap">
     <div class="section-head">
       <h2>The agent</h2>
-      <p>The first agent sees two things: its inventory, and whether the market is calm or volatile. A second agent is told nothing and has to read the market for itself.</p>
+      <p>The first agent sees two things: its inventory, and whether the market is calm or volatile. A second agent is told nothing and has to read the market for itself. A third reads it with a regime filter.</p>
     </div>
     <div class="section-body">
       <div class="prose">
@@ -215,6 +216,14 @@
         <p><b>Toxic fills.</b> A fill is toxic if the next price is worse than the fill price: it bought, and the price then fell below its bid. The agent counts its toxic fills over the last 20 steps. The signal flags 68% of fills from informed traders and 6% of fills from uninformed ones.</p>
         <p><b>What it learned.</b> With no position it quotes 2 ticks each side only when realised volatility is low and it has had no toxic fill in the last 20 steps. In every other case it steps back behind the dealers. It leans against its inventory as the first agent does. You can watch it in the live market above: choose "Agent reading its own signals".</p>
       </div>
+      <div class="prose" id="filter">
+        <p><b>A third agent with a better volatility estimate.</b></p>
+        <p>The 8-move average is a crude guess. The standard tool for a market that switches between hidden states is a regime filter (a hidden Markov model). It keeps a running probability that the market is volatile and updates it after every price move, in two steps.</p>
+        <p><b>Reweight.</b> A 3-tick move is far more likely in a volatile market than a calm one, so it raises the probability of volatile. A 0-tick move lowers it.</p>
+        <p><b>Allow for a switch.</b> The market may have changed since the last move, so the probability is pulled a little towards 50%.</p>
+        <p><b>The filter is not told the market's numbers.</b> It learns the two volatility levels and the switch rate from the price moves of 1,000 training episodes. It found 1.08 and 2.43 ticks and a 3.9% switch rate. The true values are 1.0, 2.4 and 4%.</p>
+        <p>The agent treats the market as volatile when the probability is above 50%. That is right on 83% of steps, against 80% for the 8-move average. You can watch it too: choose "Agent reading the regime filter".</p>
+      </div>
     </div>
   </div>
 </section>
@@ -238,10 +247,13 @@
         <p><b>The agent reached the same quotes as my best hand-written rule.</b> In this market, with 40% of traders informed, the two give identical results: 13.4 ticks an episode with a standard deviation of 10, and a loss in 7% of episodes. That is 88% less variation than the fixed quote.</p>
         <p><b>An agent that cannot see volatility chooses not to trade.</b> It cannot tell when quoting is safe, so at this level of caution it stays behind the dealers.</p>
         <p><b>The agent that reads its own signals earns about two-thirds as much as the one that is told.</b> It averages 8.5 ticks an episode against 13.4, with a standard deviation of 11.6 against 10.3, and loses money in 21% of episodes. Neither signal is enough alone: with only realised volatility, or only toxic fills, the agent learns not to trade.</p>
+        <p><b>The regime filter helps, but less than I expected.</b> The agent that reads only the filter averages 10.6 ticks an episode, with a standard deviation of 12.5, and loses money in 18% of episodes. That is better than the second agent and still short of the agent that is told (13.4). Adding toxic fills to the filter made it worse (8.7).</p>
+        <p><b>Why the gap stays.</b> The filter uses the market's true structure, so 83% is close to the best any reading of prices can do here. One price move says little about which state produced it, and the state changes every 25 steps on average. The remaining gap is missing information, not a poor estimate.</p>
+        <p><b>The filter's agent is the stable one.</b> I retrained each reading agent from four different random starts. The filter-only agent learned the same quotes all four times. The second agent's result ranged from no trading at all to 9 ticks an episode, so the 8.5 above depends partly on the random start.</p>
       </div>
       <div class="funnel" id="changes">
         <h3 class="sub-h">When the market changes</h3>
-        <p class="note">I wrote the rule for a market where 40% of traders are informed. Here the rule is left as written, and new agents are trained for each market. The last agent is the exception: one agent trained on all seven markets in turn and never told which one it is in. Each row shows average profit per episode and mean ÷ sd, over 5,000 episodes.</p>
+        <p class="note">I wrote the rule for a market where 40% of traders are informed. Here the rule is left as written, and new agents are trained for each market. The fourth agent in each group is the exception: one agent trained on all seven markets in turn and never told which one it is in. Each row shows average profit per episode and mean ÷ sd, over 5,000 episodes.</p>
         <div id="sweep" class="pairs"></div>
       </div>
       <div class="prose">
@@ -249,9 +261,31 @@
         <p><b>Why.</b> The rule always steps back when the market turns volatile. When few traders are informed, that caution costs more than it saves. The agent worked this out from its own results and kept quoting 2 ticks each side through volatile periods.</p>
         <p><b>From 20% informed upwards the two are identical.</b> The agent arrives at the rule's quotes each time. In none of the seven markets did it do worse.</p>
         <p><b>The agent that reads its own signals keeps up only while informed traders are few.</b> With 0% or 10% informed it matches the agent that is told (44.3 and 34.5 ticks). With 20% it earns slightly more (20.4 against 19.2) with more risk. With 30% and 40% it falls behind (14.3 against 16.2, then 8.5 against 13.4). With 50% or more it stops quoting.</p>
+        <p><b>The agent that reads the regime filter does a little better in the middle.</b> With 0% or 10% informed it matches the agent that is told. With 20% it earns more for more risk (26.7 against 19.2, with a standard deviation of 18.4 against 11.6). With 30% and 40% it is still behind (14.5 against 16.2, then 10.6 against 13.4), and with 50% or more it also stops quoting.</p>
         <p><b>Why.</b> Its volatility signal is right 80% of the time. The other 20% it is quoting into a volatile market it has not yet noticed, and informed traders pick it off. The more informed traders there are, the more those mistakes cost, until they cost more than the spread earns.</p>
         <p><b>One agent for all seven markets did not work.</b> Trained on all the markets in turn and never told which one it is in, it earns less than the rule in every market: 25.1 ticks against 25.6 with no informed traders, falling to 2.0 against 7.4 with 60%. It settled on one cautious way of quoting and used it everywhere.</p>
         <p><b>Why that fails.</b> To quote well everywhere it would have to work out which market it is in, and its fills do not tell it in time. Over one episode of about 30 fills, the share that are toxic is usually between 4% and 20% when no traders are informed, and between 13% and 38% when 20% are. The ranges overlap, so one episode is not enough evidence.</p>
+      </div>
+      <div class="funnel" id="levels">
+        <h3 class="sub-h">A market with four volatility levels</h3>
+        <p class="note">Real volatility is not just calm or volatile. In this version the value moves 0.6, 1.0, 1.6 or 2.4 ticks a step, and the market moves one level up or down at a time. 40% of traders are informed. New agents are trained for this market; the rule steps back in the two higher levels.</p>
+        <div class="table-wrap">
+          <table class="compact">
+            <thead><tr><th scope="col">Strategy</th><th scope="col" class="r">Mean profit</th><th scope="col" class="r">Std dev</th><th scope="col" class="r">Mean ÷ sd</th><th scope="col" class="r">Lost</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Hand-written rule</th><td class="num r">+13.2</td><td class="num r">10.6</td><td class="num r">1.24</td><td class="num r">4.1%</td></tr>
+              <tr class="hl"><th scope="row">Agent told the level</th><td class="num r">+13.2</td><td class="num r">10.6</td><td class="num r">1.24</td><td class="num r">4.1%</td></tr>
+              <tr><th scope="row">Agent reading the 8-move average and toxic fills</th><td class="num r">+12.5</td><td class="num r">11.6</td><td class="num r">1.08</td><td class="num r">12.6%</td></tr>
+              <tr class="hl"><th scope="row">Agent reading the regime filter</th><td class="num r">+12.6</td><td class="num r">11.4</td><td class="num r">1.11</td><td class="num r">10.2%</td></tr>
+              <tr><th scope="row">Agent reading the regime filter and toxic fills</th><td class="num r">+12.6</td><td class="num r">11.3</td><td class="num r">1.11</td><td class="num r">10.1%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="prose">
+        <p><b>With four levels the reading agents nearly catch the agent that is told.</b> They average 12.5 to 12.6 ticks against 13.2. The agent told the exact level learned the rule's quotes again: quote in the two lower levels, step back in the two higher ones.</p>
+        <p><b>The filter reads this market better than the average does.</b> It picks the exact level on 65% of steps and is within one level on 98%. It puts the market in the right half (lower two or upper two levels) on 87% of steps, against 77% for the 8-move average. That better reading is worth little in profit: 12.6 against 12.5, with fewer losing episodes (10% against 13%).</p>
+        <p><b>Why the gap is smaller here.</b> The market changes one level at a time, so a reading that is one level out is usually still on the right side of the line that matters.</p>
       </div>
     </div>
   </div>
@@ -268,10 +302,13 @@
         <div><dt>The market</dt><dd>One instrument and one-lot orders. The competing dealers never change their quotes.</dd></div>
         <div><dt>The book</dt><dd>Quotes are replaced every step, so a place in the queue does not carry over to the next step.</dd></div>
         <div><dt>The comparison</dt><dd>The rule is one I wrote. A rule tuned by hand for each market could match the agent. The agent's advantage is that it needs no retuning.</dd></div>
-        <div><dt>The agent</dt><dd>The first agent is told whether the market is calm or volatile. The second estimates it, using fixed settings (8 moves, 1.3 ticks, 20 steps). The 1.3-tick threshold was set knowing how far the value moves in each state; a real trader would not know that. A table works here because there are at most 78 situations and 9 quotes.</dd></div>
+        <div><dt>The agent</dt><dd>The first agent is told whether the market is calm or volatile. The second estimates it, using fixed settings (8 moves, 1.3 ticks, 20 steps). The 1.3-tick threshold was set knowing how far the value moves in each state; a real trader would not know that. A table works here because there are at most 156 situations and 9 quotes.</dd></div>
+        <div><dt>The regime filter</dt><dd>It learns the volatility levels and the switch rate from prices, but it is given the shape of the market: how many levels there are, and that the market moves one level at a time. A real market has no fixed number of levels.</dd></div>
+        <div><dt>One random start</dt><dd>The results tables use one random start for training. Retraining from four starts changed the second agent's result a lot and the filter agent's not at all.</dd></div>
+        <div><dt>The four-level market</dt><dd>The four levels (0.6, 1.0, 1.6 and 2.4 ticks) are numbers I chose. It is a separate experiment: every other result on this page uses the two-level market.</dd></div>
         <div><dt>Informed flow</dt><dd>The share of informed traders is fixed within each market. So toxic fills mostly help the second agent spot volatile periods sooner; they do not tell it that the mix of traders has changed.</dd></div>
         <div><dt>The measure</dt><dd>The size of the inventory penalty is a number I chose. A smaller penalty gives an agent that earns more and takes more risk than the rule.</dd></div>
-        <div><dt>How it was built</dt><dd>The second agent and its experiments were written with Claude Code, to a design I set: it must work out both signals for itself, and the write-up must say where it does worse.</dd></div>
+        <div><dt>How it was built</dt><dd>The second and third agents, the regime filter and their experiments were written with Claude Code, to a design I set: the agents must work out their signals for themselves, and the write-up must say where they do worse.</dd></div>
       </dl>
       <ul class="tags" aria-label="Technologies">
         <li>JavaScript</li><li>Limit order book</li><li>Market microstructure</li><li>Q-learning</li><li>Simulation</li><li>node:test</li><li>Claude Code</li>

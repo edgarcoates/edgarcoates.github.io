@@ -19,11 +19,15 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 let learned = new QAgent({ table: results.qtable });
 // The agent that is told nothing and reads realised volatility and toxic fills for itself.
 const reader = new QAgent({ reads: { vol: true, toxic: true }, table: results.readerTable });
+// The agent that reads volatility with the regime filter (see src/regimes.js) and nothing else.
+const filterAgent = new QAgent({ reads: { vol: true }, table: results.filterTable });
+const signalsFor = (key) => new Signals(key === "filter" ? { regimes: results.regimes } : {});
 const manual = { bid: 2, ask: 2 };
-const NAMES = { learned: "Agent told the state", reader: "Agent reading its own signals", cautious: "Hand-written rule", fixed2: "Fixed 2 ticks", manual: "You" };
+const NAMES = { learned: "Agent told the state", reader: "Agent reading its own signals", filter: "Agent reading the regime filter", cautious: "Hand-written rule", fixed2: "Fixed 2 ticks", manual: "You" };
 const policies = {
   learned: () => learned.policy(),
   reader: () => reader.policy(),
+  filter: () => filterAgent.policy(),
   cautious: () => cautiousRule(),
   fixed2: () => fixed(2),
   manual: () => () => indexOf(manual.bid, manual.ask)
@@ -38,9 +42,9 @@ function resetLive() {
   const seed = (Date.now() + live.episode * 7919) >>> 0;
   live.main = new Market(makeRng(seed));
   live.other = new Market(makeRng(seed));
-  live.signals.reset();
-  live.otherSignals.reset();
   live.otherKey = live.key === "learned" ? "fixed2" : "learned";
+  live.signals = signalsFor(live.key);
+  live.otherSignals = signalsFor(live.otherKey);
   live.policy = policies[live.key]();
   live.otherPolicy = policies[live.otherKey]();
   live.history = [{ main: 0, other: 0, volatile: false }];
@@ -148,7 +152,8 @@ function tick() {
   const regime = $("#s-regime");
   regime.textContent = out.volatile ? "Volatile" : "Calm";
   regime.className = out.volatile ? "badge hot" : "badge";
-  $("#s-vol").textContent = `${live.signals.realisedVol.toFixed(1)} (${live.signals.highVol ? "high" : "low"})`;
+  const s = live.signals;
+  $("#s-vol").textContent = `${s.realisedVol.toFixed(1)} (${s.highVol ? "high" : "low"}${s.filter ? `, ${Math.round(s.filter.pHigh * 100)}% chance volatile` : ""})`;
   $("#s-toxic").textContent = live.signals.toxicSteps.length;
   renderLiveChart();
 }
@@ -287,7 +292,7 @@ function initResults() {
   const tbody = $("#results-body");
   for (const r of results.results) {
     const tr = document.createElement("tr");
-    if (r.key === "learned" || r.key === "reader") tr.className = "hl";
+    if (["learned", "reader", "filterVol"].includes(r.key)) tr.className = "hl";
     tr.innerHTML = `<th scope="row">${r.name}</th><td class="num r">${fmt(r.mean)}</td><td class="num r">${r.sd.toFixed(1)}</td>` +
       `<td class="num r">${r.ratio.toFixed(2)}</td><td class="num r">${fmt(r.p5)}</td><td class="num r">${(r.lossRate * 100).toFixed(1)}%</td><td class="num r">${r.meanAbsInventory.toFixed(2)}</td>`;
     tbody.appendChild(tr);
@@ -325,6 +330,7 @@ function initResults() {
     row.innerHTML = `<p class="pair-head"><b>${Math.round(x.informedShare * 100)}% informed</b><span>${better ? "Agent told the state is ahead of the rule on both measures" : "Agent told the state and the rule: same quotes, same result"}</span></p>` +
       `<div class="bar-row"><div class="cap"><span>Agent told the state</span><b>${fmt(x.agent.mean)} · ${x.agent.ratio.toFixed(2)}</b></div><div class="track"><div class="fill" style="width:${(x.agent.mean / top) * 100}%"></div></div></div>` +
       `<div class="bar-row"><div class="cap"><span>Agent reading its own signals</span><b>${fmt(x.reader.mean)} · ${x.reader.ratio.toFixed(2)}</b></div><div class="track"><div class="fill reader" style="width:${(Math.max(0, x.reader.mean) / top) * 100}%"></div></div></div>` +
+      `<div class="bar-row"><div class="cap"><span>Agent reading the regime filter</span><b>${fmt(x.filterVol.mean)} · ${x.filterVol.ratio.toFixed(2)}</b></div><div class="track"><div class="fill reader" style="width:${(Math.max(0, x.filterVol.mean) / top) * 100}%"></div></div></div>` +
       `<div class="bar-row"><div class="cap"><span>One agent for all seven markets</span><b>${fmt(x.one.mean)} · ${x.one.ratio.toFixed(2)}</b></div><div class="track"><div class="fill reader" style="width:${(Math.max(0, x.one.mean) / top) * 100}%"></div></div></div>` +
       `<div class="bar-row"><div class="cap"><span>Hand-written rule</span><b>${fmt(x.rule.mean)} · ${x.rule.ratio.toFixed(2)}</b></div><div class="track"><div class="fill rule" style="width:${(x.rule.mean / top) * 100}%"></div></div></div>`;
     sweep.appendChild(row);

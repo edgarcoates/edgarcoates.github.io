@@ -1,11 +1,13 @@
 // Quoting strategies. A strategy maps what the market maker can see to an action index. It is
-// called as policy(inventory, volatile, signals):
+// called as policy(inventory, volatile, signals, level):
 //   inventory  its position
 //   volatile   the market's true state, calm or volatile. Being told this is a cheat that only the
 //              older strategies use.
 //   signals    what it has worked out for itself from prices and its own fills (the Signals class)
+//   level      the market's true volatility level, for markets with more than two. Also a cheat.
 
 import { ACTIONS, Market } from "./market.js";
+import { RegimeFilter } from "./regimes.js";
 
 export const indexOf = (bid, ask) => ACTIONS.findIndex((a) => a.bid === bid && a.ask === ask);
 
@@ -36,14 +38,19 @@ export const cautiousRule = () => (inventory, volatile) => {
 //                        (we bought and the price then fell below our bid, or the mirror image).
 //                        We count the toxic fills in the last `memory` steps.
 // The window, threshold and memory are chosen numbers, not fitted.
+//
+// If `regimes` is given ({ sigmas, switchProb }), volatility is read with a regime filter instead
+// of the average of the last few moves (see regimes.js).
 export class Signals {
-  constructor({ window = 8, threshold = 1.3, memory = 20 } = {}) {
+  constructor({ window = 8, threshold = 1.3, memory = 20, regimes = null } = {}) {
     this.window = window;
     this.threshold = threshold;
     this.memory = memory;
+    this.filter = regimes ? new RegimeFilter(regimes) : null;
     this.reset();
   }
   reset() {
+    if (this.filter) this.filter.reset();
     this.step = 0;
     this.moves = [];        // absolute moves in the reference price, newest last
     this.toxicSteps = [];   // the step number of each recent toxic fill
@@ -54,6 +61,7 @@ export class Signals {
     const next = Math.round(out.value);   // the reference price everyone will see next step
     this.moves.push(Math.abs(next - out.ref));
     if (this.moves.length > this.window) this.moves.shift();
+    if (this.filter) this.filter.update(next - out.ref);
     for (const f of out.trades) {
       if (f.maker !== "mm") continue;
       // Markout: what the fill is worth at the next reference price. A taker who sold, sold to us.
@@ -63,7 +71,9 @@ export class Signals {
     while (this.toxicSteps.length && this.toxicSteps[0] <= this.step - this.memory) this.toxicSteps.shift();
   }
   get realisedVol() { return this.moves.length ? this.moves.reduce((a, b) => a + b, 0) / this.moves.length : 0; }
-  get highVol() { return this.realisedVol > this.threshold; }
+  get highVol() { return this.filter ? this.filter.pHigh > 0.5 : this.realisedVol > this.threshold; }
+  // The volatility level the agent acts on: low or high, or the filter's most likely level.
+  get volLevel() { return this.filter ? this.filter.level : this.highVol ? 1 : 0; }
   // 0 = no toxic fill in the last `memory` steps, 1 = one, 2 = two or more.
   get toxicLevel() { return Math.min(2, this.toxicSteps.length); }
 }
@@ -74,33 +84,34 @@ const NO_SIGNALS = { highVol: false, toxicLevel: 0 };
 //   seesRegime  the agent is told whether the market is calm or volatile (the original agent)
 //   reads       the agent is told nothing and uses its own signals instead. reads.vol adds
 //               high or low realised volatility (2 levels); reads.toxic adds the toxic-fill level (3).
+//   levels      how many volatility levels the market has (2 unless the market is given more)
 export class QAgent {
-  constructor({ clip = 6, seesRegime = true, reads = null, table = null } = {}) {
+  constructor({ clip = 6, seesRegime = true, reads = null, levels = 2, table = null } = {}) {
     this.clip = clip;
     this.reads = reads;
     this.seesRegime = seesRegime && !reads;
     this.perRegime = 2 * clip + 1;
-    this.volLevels = reads?.vol ? 2 : 1;
+    this.volLevels = reads?.vol ? (reads.volLevels ?? 2) : 1;
     this.toxicLevels = reads?.toxic ? 3 : 1;
-    this.states = this.perRegime * (reads ? this.volLevels * this.toxicLevels : this.seesRegime ? 2 : 1);
+    this.states = this.perRegime * (reads ? this.volLevels * this.toxicLevels : this.seesRegime ? levels : 1);
     this.q = table ? table.map((row) => row.slice()) : Array.from({ length: this.states }, () => new Array(ACTIONS.length).fill(0));
   }
-  state(inventory, volatile, signals = NO_SIGNALS) {
+  state(inventory, volatile, signals = NO_SIGNALS, level = volatile ? 1 : 0) {
     const i = Math.max(-this.clip, Math.min(this.clip, inventory)) + this.clip;
     if (this.reads) {
-      const vol = this.reads.vol && signals.highVol ? 1 : 0;
+      const vol = this.reads.vol ? (signals.volLevel ?? (signals.highVol ? 1 : 0)) : 0;
       const toxic = this.reads.toxic ? signals.toxicLevel : 0;
       return i + this.perRegime * (vol * this.toxicLevels + toxic);
     }
-    return this.seesRegime && volatile ? i + this.perRegime : i;
+    return this.seesRegime ? i + this.perRegime * level : i;
   }
-  greedy(inventory, volatile, signals) {
-    const row = this.q[this.state(inventory, volatile, signals)];
+  greedy(inventory, volatile, signals, level) {
+    const row = this.q[this.state(inventory, volatile, signals, level)];
     let best = 0;
     for (let a = 1; a < row.length; a++) if (row[a] > row[best]) best = a;
     return best;
   }
-  policy() { return (inventory, volatile, signals) => this.greedy(inventory, volatile, signals); }
+  policy() { return (inventory, volatile, signals, level) => this.greedy(inventory, volatile, signals, level); }
   // The learned quote for every inventory level, most short first.
   describe(volatile = false, signals = NO_SIGNALS) {
     const rows = [];
@@ -122,12 +133,12 @@ export function* train(agent, rng, { episodes = 20000, params = {}, informedShar
     if (informedShares) market.p.informedShare = informedShares[ep % informedShares.length];
     market.reset();
     signals.reset();
-    let s = agent.state(0, market.volatile, signals);
+    let s = agent.state(0, market.volatile, signals, market.level);
     while (!market.done) {
-      const a = rng.uniform() < eps ? rng.int(ACTIONS.length) : agent.greedy(market.inventory, market.volatile, signals);
+      const a = rng.uniform() < eps ? rng.int(ACTIONS.length) : agent.greedy(market.inventory, market.volatile, signals, market.level);
       const out = market.step(ACTIONS[a]);
       signals.update(out);
-      const s2 = agent.state(out.inventory, out.volatile, signals);
+      const s2 = agent.state(out.inventory, out.volatile, signals, out.level);
       const future = out.done ? 0 : Math.max(...agent.q[s2]);
       agent.q[s][a] += lr * (out.reward + gamma * future - agent.q[s][a]);
       s = s2;
@@ -150,7 +161,7 @@ export function evaluate(policy, rng, { episodes = 2000, params = {}, signalSett
     market.reset();
     signals.reset();
     while (!market.done) {
-      const out = market.step(ACTIONS[policy(market.inventory, market.volatile, signals)]);
+      const out = market.step(ACTIONS[policy(market.inventory, market.volatile, signals, market.level)]);
       signals.update(out);
       absInventory += Math.abs(out.inventory);
       steps += 1;
